@@ -1,0 +1,4 @@
+# Toolchain: https://github.com/rojo-rbx/rokit
+[tools]
+Rojo = "rojo-rbx/rojo@7.4.4"
+StyLua = "johnnymorganz/stylua@2.0.2"
