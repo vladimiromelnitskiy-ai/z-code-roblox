@@ -1,6 +1,10 @@
 --!strict
 -- Server entry point (ServerScriptService.Server)
 
-local Shared = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"))
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = require(ReplicatedStorage:WaitForChild("Shared"))
+local City = require(script:WaitForChild("City"))
 
-print(("[Server] %s v%s started"):format(Shared.Config.Name, Shared.Config.Version))
+City.Build()
+
+print(("[Server] %s v%s — город построен"):format(Shared.Config.Game.Name, Shared.Config.Game.Version))

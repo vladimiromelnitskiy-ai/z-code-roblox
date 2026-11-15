@@ -3,9 +3,6 @@
 
 local Shared = {}
 
-Shared.Config = {
-	Name = "z-code-roblox",
-	Version = "0.1.0",
-}
+Shared.Config = require(script:WaitForChild("Config"))
 
 return Shared
