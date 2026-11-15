@@ -58,22 +58,21 @@ local function pole(
 	return part(Vector3.new(height, diameter, diameter), cf, color, material)
 end
 
-local function billboard(parent: Part, text: string, offsetY: number)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.new(0, 300, 0, 70)
-	gui.StudsOffset = Vector3.new(0, offsetY, 0)
-	gui.AlwaysOnTop = true
-	gui.MaxDistance = 250
+local function surfaceText(parent: Part, text: string, face: Enum.NormalId, textColor: Color3?)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.Text = text
-	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextColor3 = textColor or Color3.new(1, 1, 1)
 	label.TextScaled = true
 	label.Font = Enum.Font.GothamBold
-	label.TextStrokeTransparency = 0.4
 	label.Parent = gui
 	gui.Parent = parent
+	return label
 end
 
 local function buildBuilding()
@@ -124,7 +123,7 @@ local function buildBuilding()
 		win.Transparency = 0.5
 	end
 
-	-- Вывеска над входом
+	-- Вывеска над входом (текст на самой вывеске)
 	local sign = box(
 		cx,
 		floorTop + h + 1.6,
@@ -135,7 +134,16 @@ local function buildBuilding()
 		Color3.fromRGB(24, 24, 26),
 		Enum.Material.SmoothPlastic
 	)
-	billboard(sign, "TAXI DEPOT", 0.8)
+	surfaceText(sign, "T A X I   D E P O T", Enum.NormalId.Front, Color3.fromRGB(250, 200, 40))
+
+	-- Постер внутри: наём водителей
+	local poster = box(cx - 10, floorTop + 5, cz - d / 2 + 0.65, 5, 3.4, 0.15, Color3.fromRGB(240, 234, 220))
+	surfaceText(
+		poster,
+		"ТРЕБУЮТСЯ ВОДИТЕЛИ КЭБОВ",
+		Enum.NormalId.Back,
+		Color3.fromRGB(40, 40, 44)
+	)
 
 	-- Интерьер: свет
 	for _, lx in { cx - 10, cx + 10 } do
@@ -153,10 +161,10 @@ local function buildBuilding()
 	deskTopPart = box(dx, floorTop + 3.5, dz, 9.8, 0.3, 2.8, Color3.fromRGB(60, 46, 34), Enum.Material.Wood)
 	-- компьютер на стойке
 	box(dx + 2.6, floorTop + 4.3, dz, 2.2, 1.4, 0.3, Color3.fromRGB(30, 30, 34), Enum.Material.SmoothPlastic)
-	-- табличка стойки
+	-- табличка стойки (текст на табличке)
 	local deskSign =
 		box(dx, floorTop + 4.1, dz + 1.45, 4, 0.9, 0.15, Color3.fromRGB(24, 24, 26), Enum.Material.SmoothPlastic)
-	billboard(deskSign, "РЕГИСТРАЦИЯ", 0)
+	surfaceText(deskSign, "РЕГИСТРАЦИЯ", Enum.NormalId.Front)
 
 	-- Стулья для ожидающих
 	for _, offset in { { -8, 6 }, { -5, 6 }, { 8, 6 } } do
@@ -282,7 +290,7 @@ function TaxiDepot.Start()
 	deskPrompt.ActionText = "Устроиться на работу"
 	deskPrompt.ObjectText = "Стойка регистрации"
 	deskPrompt.HoldDuration = 0.4
-	deskPrompt.MaxActivationDistance = 9
+	deskPrompt.MaxActivationDistance = 20
 	deskPrompt.RequiresLineOfSight = false
 	deskPrompt.Parent = deskTopPart
 

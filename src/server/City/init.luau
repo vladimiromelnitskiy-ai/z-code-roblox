@@ -16,6 +16,8 @@ local cityModel
 local trafficLights: { { red: Part, yellow: Part, green: Part, phase: number } } = {}
 local beacons: { { globe: Part, phase: number } } = {}
 local clockHands: { { part: Part, len: number, speed: number, base: CFrame } } = {}
+local pigeons: { { body: Part, head: Part, from: Vector3, to: Vector3, yaw: number, timer: number, hopLeft: number } } =
+	{}
 
 -- === ПАЛИТРЫ ===
 
@@ -155,31 +157,6 @@ local function wedge(size: Vector3, cf: CFrame, color: Color3, material: Enum.Ma
 	return p
 end
 
-local function neonLine(x: number, y: number, z: number, sx: number, sz: number): Part
-	local p = part(Vector3.new(sx, 0.06, sz), CFrame.new(x, y, z), COLORS.Line, Enum.Material.Neon)
-	p.Transparency = 0.35
-	p.CanCollide = false
-	return p
-end
-
-local function billboard(parent: Part, text: string, studOffsetY: number, width: number?)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.new(0, width or 260, 0, 64)
-	gui.StudsOffset = Vector3.new(0, studOffsetY, 0)
-	gui.AlwaysOnTop = true
-	gui.MaxDistance = 220
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
-	label.TextStrokeTransparency = 0.4
-	label.Parent = gui
-	gui.Parent = parent
-end
-
 -- Текст на грани детали (вывески, часы)
 local function surfaceText(parent: Part, text: string, face: Enum.NormalId, textColor: Color3?)
 	local gui = Instance.new("SurfaceGui")
@@ -224,6 +201,22 @@ local function buildGround()
 	box(0, 0.35, riverFar - 1, C.MapSize, 0.7, 2, COLORS.Concrete, Enum.Material.Concrete)
 end
 
+local function paintLine(x: number, y: number, z: number, sx: number, sz: number): Part
+	local p = part(Vector3.new(sx, 0.06, sz), CFrame.new(x, y, z), COLORS.Line, Enum.Material.SmoothPlastic)
+	p.CanCollide = false
+	return p
+end
+
+-- Пунктир осевой линии
+local function dashLine(x: number, z0: number, z1: number)
+	local step, dashLen = 12, 4
+	local n = math.floor(math.abs(z1 - z0) / step)
+	local dir = (z1 > z0) and 1 or -1
+	for i = 0, n do
+		paintLine(x, 0.36, z0 + dir * (i * step + dashLen / 2), 0.6, dashLen)
+	end
+end
+
 local function buildRoads()
 	local C = Config.City
 	local half = C.MapSize / 2
@@ -232,15 +225,19 @@ local function buildRoads()
 	for _, x in C.VerticalRoadsX do
 		local z1 = C.River.Near
 		box(x, 0.05, (-half + z1) / 2, w, 0.4, z1 + half, COLORS.Asphalt, Enum.Material.Asphalt)
-		neonLine(x, 0.36, (-half + z1) / 2, 0.6, z1 + half)
+		if x == C.BridgeX then
+			dashLine(x, -half, z1) -- главный проспект — пунктир
+		else
+			paintLine(x, 0.36, (-half + z1) / 2, 0.6, z1 + half)
+		end
 	end
 	local southFrom, southTo = C.River.Far, half
 	box(C.BridgeX, 0.05, (southFrom + southTo) / 2, w, 0.4, southTo - southFrom, COLORS.Asphalt, Enum.Material.Asphalt)
-	neonLine(C.BridgeX, 0.36, (southFrom + southTo) / 2, 0.6, southTo - southFrom)
+	dashLine(C.BridgeX, southFrom, southTo)
 
 	for _, z in C.HorizontalRoadsZ do
 		box(0, 0.1, z, C.MapSize, 0.4, w, COLORS.Asphalt, Enum.Material.Asphalt)
-		neonLine(0, 0.41, z, C.MapSize, 0.6)
+		paintLine(0, 0.41, z, C.MapSize, 0.6)
 	end
 end
 
@@ -539,6 +536,18 @@ local function terraceRow(x0: number, zBack: number, count: number, facesSouth: 
 		sashWindow(hx - hw * 0.22, 6.8)
 		sashWindow(hx + hw * 0.22, 6.8)
 
+		-- Ящики с цветами под верхними окнами
+		for _, wx in { hx - hw * 0.22, hx + hw * 0.22 } do
+			mpart(
+				Vector3.new(2.6, 0.5, 0.7),
+				CFrame.new(wx, 4.95, front + frontSign * 0.45),
+				Color3.fromRGB(110, 80, 55),
+				Enum.Material.Wood
+			)
+			ball(wx - 0.7, 5.4, front + frontSign * 0.45, 0.7, FLOWERS[rng:NextInteger(1, #FLOWERS)])
+			ball(wx + 0.7, 5.4, front + frontSign * 0.45, 0.7, FLOWERS[rng:NextInteger(1, #FLOWERS)])
+		end
+
 		mpart(
 			Vector3.new(hw - 0.5, 0.4, 0.5),
 			CFrame.new(hx, 4.6, front + frontSign * 0.15),
@@ -640,6 +649,12 @@ local function buildShops()
 		)
 
 		part(Vector3.new(0.8, 8, 0.6), CFrame.new(cx + sw / 2, 4.5, front + 0.2), COLORS.White)
+
+		-- Вывеска-кронштейн, висящая поперёк тротуара
+		part(Vector3.new(0.2, 0.2, 1.6), CFrame.new(cx + 2.4, 8.6, front + 0.9), shop.color, Enum.Material.Metal)
+		local hboard = part(Vector3.new(2.6, 1, 0.18), CFrame.new(cx + 2.4, 7.9, front + 1.7), shop.color)
+		surfaceText(hboard, shop.name, Enum.NormalId.Left)
+		surfaceText(hboard, shop.name, Enum.NormalId.Right)
 	end
 end
 
@@ -660,7 +675,7 @@ local function bench(x: number, z: number, yaw: number)
 end
 
 local function buildTownHall()
-	local hx, hz = 75, -276
+	local hx, hz = 75, -246
 	local model = newModel("TownHall")
 
 	local function mpart(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?)
@@ -727,8 +742,27 @@ local function buildTownHall()
 	ball(hx, 50.5, tz, 1.2, COLORS.Booth, Enum.Material.Metal)
 end
 
+-- Голубь у фонтана: прыгает и клюёт
+local function spawnPigeon(x: number, z: number)
+	local model = newModel("Pigeon")
+	local grey = Color3.fromRGB(130, 132, 138)
+	local body = ball(x, 0.6, z, 0.7, grey)
+	body.Parent = model
+	local head = ball(x, 0.95, z - 0.35, 0.36, Color3.fromRGB(90, 92, 98))
+	head.Parent = model
+	table.insert(pigeons, {
+		body = body,
+		head = head,
+		from = Vector3.new(x, 0.6, z),
+		to = Vector3.new(x, 0.6, z),
+		yaw = rng:NextNumber(0, math.pi * 2),
+		timer = rng:NextNumber(1, 3),
+		hopLeft = 0,
+	})
+end
+
 local function buildCenter()
-	local plazaX, plazaZ = 75, -250
+	local plazaX, plazaZ = 75, -220
 
 	box(plazaX, 0.12, plazaZ, 130, 0.24, 80, COLORS.Plaza, Enum.Material.Concrete)
 	buildTownHall()
@@ -741,6 +775,10 @@ local function buildCenter()
 	pole(fx, 3, fz, 5, 2, COLORS.Stone, Enum.Material.Concrete)
 	ball(fx, 6, fz, 3, COLORS.Stone, Enum.Material.Concrete)
 
+	spawnPigeon(fx - 9, fz + 12)
+	spawnPigeon(fx + 7, fz + 14)
+	spawnPigeon(fx + 13, fz + 5)
+
 	for _, offset in { { -56, 28 }, { 56, 28 } } do
 		local bx, bz = plazaX + offset[1], plazaZ + offset[2]
 		box(bx, 4, bz, 4, 8, 4, COLORS.Booth)
@@ -749,9 +787,9 @@ local function buildCenter()
 		wedge(Vector3.new(4.4, 1, 4.4), CFrame.new(bx, 8.5, bz), COLORS.Booth)
 	end
 
-	bench(45, -230, 180)
-	bench(105, -230, 180)
-	bench(75, -256, 0)
+	bench(45, plazaZ + 20, 180)
+	bench(105, plazaZ + 20, 180)
+	bench(132, plazaZ + 8, 90)
 
 	-- Рыночные палатки
 	for _, sx in { 50, 100 } do
@@ -761,7 +799,7 @@ local function buildCenter()
 			p.Parent = model
 			return p
 		end
-		local sz = -222
+		local sz = plazaZ + 28
 		for _, corner in { { -4, -2 }, { 4, -2 }, { -4, 2 }, { 4, 2 } } do
 			mpart(
 				Vector3.new(0.4, 6, 0.4),
@@ -895,8 +933,10 @@ local function buildResidential()
 		box(p[1] - 13, 0.55, p[2], 0.6, 0.5, 26, COLORS.StoneDark, Enum.Material.Brick)
 		box(p[1] + 13, 0.55, p[2], 0.6, 0.5, 26, COLORS.StoneDark, Enum.Material.Brick)
 		if i % 4 == 0 then
-			local sign = pole(p[1], 2.5, p[2] + 14.5, 5, 0.5, COLORS.Pole, Enum.Material.Metal)
-			billboard(sign, "Участок · продажа (этап 3)", 3, 220)
+			pole(p[1], 2, p[2] + 14.2, 4, 0.4, COLORS.Pole, Enum.Material.Metal)
+			local board = box(p[1], 2.6, p[2] + 14.2, 2, 1.3, 0.15, Color3.fromRGB(120, 90, 60), Enum.Material.Wood)
+			surfaceText(board, "ПРОДАЖА", Enum.NormalId.Front)
+			surfaceText(board, "ПРОДАЖА", Enum.NormalId.Back)
 		end
 	end
 end
@@ -1034,8 +1074,32 @@ local function buildStreetProps()
 		pole(pos[1], 1.9, pos[2], 3, 1.6, Color3.fromRGB(50, 80, 55), Enum.Material.Metal)
 	end
 
-	box(55, 2, -235, 1.6, 3.2, 1.2, COLORS.Booth, Enum.Material.Metal)
-	box(55, 3.8, -235, 2, 0.6, 1.5, COLORS.Booth, Enum.Material.Metal)
+	-- Почтовый ящик-колонна (пillar box)
+	pole(28, 1.9, -186, 3.8, 1.7, COLORS.Booth, Enum.Material.Metal)
+	local cap = disc(28, 3.9, -186, 0.5, 1.8, COLORS.Booth, Enum.Material.Metal)
+	cap.CanCollide = false
+	ball(28, 4.25, -186, 1, COLORS.Booth, Enum.Material.Metal)
+
+	-- Гидранты
+	for _, hpos in { { 13, -156 }, { -13, -96 }, { 13, 16 }, { -13, 116 } } do
+		pole(hpos[1], 0.75, hpos[2], 1.5, 0.9, Color3.fromRGB(190, 50, 45), Enum.Material.Metal)
+		local nub = box(hpos[1], 1.1, hpos[2], 1.7, 0.3, 0.3, Color3.fromRGB(190, 50, 45), Enum.Material.Metal)
+		nub.CanCollide = false
+		ball(hpos[1], 1.65, hpos[2], 0.7, Color3.fromRGB(190, 50, 45), Enum.Material.Metal)
+	end
+
+	-- Люки на дорогах
+	for _, m in { { 0, -100 }, { 0, 60 }, { -140, -80 }, { 140, 40 }, { 60, 0 }, { -60, 0 } } do
+		local mh = disc(m[1], 0.32, m[2], 0.08, 3, Color3.fromRGB(45, 45, 48), Enum.Material.Metal)
+		mh.CanCollide = false
+	end
+
+	-- Деревья у тротуаров
+	tree(22, -100)
+	tree(-22, 20)
+	tree(22, 160)
+	tree(-22, -40)
+	tree(150, -166)
 
 	for _, pos in { { 20, -166 }, { 60, -166 }, { 100, -166 }, { -12, -110 }, { 20, 26 } } do
 		box(pos[1], 0.9, pos[2], 5, 1.4, 2, COLORS.StoneDark, Enum.Material.Concrete)
@@ -1188,6 +1252,39 @@ local function startCityAnimations()
 		for _, hand in clockHands do
 			local angle = (t * hand.speed) % (2 * math.pi)
 			hand.part.CFrame = hand.base * CFrame.Angles(0, 0, angle) * CFrame.new(0, hand.len / 2, 0)
+		end
+
+		-- Голуби: прыжки с параболой и клюющие паузы
+		for _, pg in pigeons do
+			if pg.hopLeft > 0 then
+				pg.hopLeft -= dt
+				local hopDur = 0.45
+				local alpha = 1 - math.clamp(pg.hopLeft / hopDur, 0, 1)
+				local pos = pg.from:Lerp(pg.to, alpha)
+				local y = 0.6 + 1.1 * math.sin(math.pi * alpha)
+				pg.body.CFrame = CFrame.new(pos.X, y, pos.Z) * CFrame.Angles(0, pg.yaw, 0)
+				pg.head.CFrame = pg.body.CFrame * CFrame.new(0, 0.35, -0.35)
+			else
+				pg.timer -= dt
+				local peck = math.sin(t * 5 + pg.timer) > 0.55
+				local baseCF = CFrame.new(pg.to.X, 0.6, pg.to.Z) * CFrame.Angles(0, pg.yaw, 0)
+				pg.body.CFrame = baseCF
+				pg.head.CFrame = baseCF
+					* CFrame.new(0, peck and 0.12 or 0.35, peck and -0.5 or -0.35)
+					* CFrame.Angles(peck and math.rad(50) or 0, 0, 0)
+				if pg.timer <= 0 then
+					pg.yaw = rng:NextNumber(0, math.pi * 2)
+					local dist = rng:NextNumber(1.5, 3)
+					local dir = Vector3.new(-math.sin(pg.yaw), 0, -math.cos(pg.yaw))
+					local target = pg.to + dir * dist
+					-- держимся в зоне площади у фонтана
+					target = Vector3.new(math.clamp(target.X, 60, 95), 0.6, math.clamp(target.Z, -215, -190))
+					pg.from = pg.to
+					pg.to = target
+					pg.hopLeft = 0.45
+					pg.timer = rng:NextNumber(1, 3)
+				end
+			end
 		end
 	end)
 end

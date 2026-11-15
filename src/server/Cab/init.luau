@@ -64,26 +64,28 @@ function Cab.build(groundCF: CFrame): Model
 	local sideGlassR = sideGlassL:Clone()
 	weldToChassis(sideGlassR, CFrame.new(4.25, 4.1, 0.4))
 
-	-- Крыша и шашка TAXI
+	-- Крыша и шашка TAXI (текст на самой шашке)
 	weldToChassis(newPart(Vector3.new(8.6, 0.7, 8), CFrame.new(), BLACK), CFrame.new(0, 5.55, 0.4))
 	local sign = newPart(Vector3.new(3, 1, 1.4), CFrame.new(), YELLOW, Enum.Material.Neon)
 	weldToChassis(sign, CFrame.new(0, 6.4, 0))
 
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.new(0, 90, 0, 34)
-	gui.StudsOffset = Vector3.new(0, 1.4, 0)
-	gui.AlwaysOnTop = true
-	gui.MaxDistance = 150
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = "TAXI"
-	label.TextColor3 = YELLOW
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
-	label.TextStrokeTransparency = 0.4
-	label.Parent = gui
-	gui.Parent = sign
+	local function taxiText(face: Enum.NormalId)
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 50
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Text = "TAXI"
+		label.TextColor3 = Color3.fromRGB(30, 30, 30)
+		label.TextScaled = true
+		label.Font = Enum.Font.GothamBold
+		label.Parent = gui
+		gui.Parent = sign
+	end
+	taxiText(Enum.NormalId.Front)
+	taxiText(Enum.NormalId.Back)
 
 	-- Фары
 	local headL = newPart(Vector3.new(1.2, 0.6, 0.3), CFrame.new(), Color3.fromRGB(255, 240, 200), Enum.Material.Neon)

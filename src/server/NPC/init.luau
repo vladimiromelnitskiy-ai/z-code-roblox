@@ -290,7 +290,7 @@ local function updateWalker(w: Walker, dt: number): (Vector3, number, boolean)
 		w.lookPhase += dt * 1.1
 		w.yaw += math.sin(w.lookPhase) * dt * 1.4
 	else
-		if rng:NextNumber() < Config.NPC.PauseChancePerSecond * dt * 60 then
+		if rng:NextNumber() < Config.NPC.PauseChancePerSecond * dt then
 			w.pauseLeft = rng:NextNumber(Config.NPC.PauseTime[1], Config.NPC.PauseTime[2])
 		end
 		w.t = w.t + w.speed * dt
