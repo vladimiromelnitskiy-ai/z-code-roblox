@@ -5,7 +5,7 @@ local Config = {}
 
 Config.Game = {
 	Name = "London Cabs",
-	Version = "0.2.0",
+	Version = "0.3.0",
 }
 
 Config.City = {
@@ -32,6 +32,36 @@ Config.City = {
 	},
 
 	Spawn = Vector3.new(20, 1, -318),
+
+	-- Светофоры (главные перекрёстки): X/Z позиции, Face — поворот в градусах
+	TrafficLights = {
+		{ X = 14, Z = -14, Face = 0 },
+		{ X = -14, Z = 14, Face = 180 },
+		{ X = 154, Z = -14, Face = 0 },
+		{ X = 126, Z = 14, Face = 180 },
+	},
+
+	-- Зебры главного проспекта с маячками Белиша (координата Z)
+	BelishaZebras = { -160, -20, 120 },
+
+	-- Уличные указатели (названия — лондонские, часть — киноотсылки)
+	StreetSigns = {
+		{ X = 16, Z = -152, A = "Baker St", B = "Abbey Rd" },
+		{ X = 16, Z = -12, A = "Kings Cross Rd", B = "Baker St" },
+		{ X = 156, Z = -12, A = "Diagon Alley", B = "Kings Cross Rd" },
+		{ X = -124, Z = -12, A = "Marylebone Rd", B = "Baker St" },
+	},
+
+	-- Припаркованные машины у обочин (Face — направление носа, градусы)
+	ParkedCars = {
+		{ X = 9, Z = -230, Face = 0 },
+		{ X = -9, Z = -80, Face = 180 },
+		{ X = 9, Z = 60, Face = 0 },
+		{ X = -9, Z = 110, Face = 180 },
+		{ X = -220, Z = -9, Face = 90 },
+		{ X = -60, Z = 9, Face = 270 },
+		{ X = 180, Z = -9, Face = 90 },
+	},
 }
 
 Config.Depot = {
@@ -57,13 +87,34 @@ Config.Cab = {
 }
 
 Config.NPC = {
-	WalkSpeed = { 6, 8 }, -- диапазон скорости пешеходов
+	WalkSpeed = { 6, 8 },
+	PauseChancePerSecond = 0.012, -- вероятность остановки «посмотреть по сторонам»
+	PauseTime = { 1.5, 3.5 },
+
+	-- Аксессуары и типажи (вероятности)
+	PhoneChance = 0.18,
+	UmbrellaChance = 0.16,
+	BagChance = 0.22,
+	JoggerChance = 0.08,
 
 	-- Маршруты-петли (точки на тротуарах, Y игнорируется)
 	Loops = {
 		{ Vector3.new(15, 0, -125), Vector3.new(125, 0, -125), Vector3.new(125, 0, -15), Vector3.new(15, 0, -15) },
 		{ Vector3.new(-125, 0, -125), Vector3.new(-15, 0, -125), Vector3.new(-15, 0, -15), Vector3.new(-125, 0, -15) },
 		{ Vector3.new(155, 0, 80), Vector3.new(335, 0, 80), Vector3.new(335, 0, 125), Vector3.new(155, 0, 125) },
+		-- Большая петля через зебры: переходит главный проспект по переходам
+		{
+			Vector3.new(15, 0, -125),
+			Vector3.new(125, 0, -125),
+			Vector3.new(125, 0, -20),
+			Vector3.new(15, 0, -20),
+			Vector3.new(-15, 0, -20),
+			Vector3.new(-125, 0, -20),
+			Vector3.new(-125, 0, -125),
+			Vector3.new(-15, 0, -125),
+			Vector3.new(-15, 0, -160),
+			Vector3.new(15, 0, -160),
+		},
 	},
 	-- Туда-обратно
 	PingPong = {
@@ -71,16 +122,35 @@ Config.NPC = {
 		{ Vector3.new(-15, 0, 20), Vector3.new(-15, 0, 175) },
 	},
 
-	PerLoop = 4, -- пешеходов на каждую петлю
+	PerLoop = 3,
 	PerPingPong = 3,
 
-	IdleSpots = { -- зеваки на площади
-		Vector3.new(60, 0, -240),
-		Vector3.new(90, 0, -240),
-		Vector3.new(58, 0, -228),
-		Vector3.new(92, 0, -228),
-		Vector3.new(75, 0, -262),
-		Vector3.new(75, 0, -222),
+	-- Сидящие на лавках (поза сидя; yaw — куда смотрит сидящий)
+	Sitters = {
+		{ Vector3.new(45, 1.15, -230), 0 },
+		{ Vector3.new(105, 1.15, -230), 0 },
+		{ Vector3.new(75, 1.15, -256), 180 },
+		{ Vector3.new(288, 1.15, -157), 270 },
+		{ Vector3.new(310, 1.15, -133), 180 },
+	},
+
+	-- Пары, разговаривающие лицом к лицу
+	TalkPairs = {
+		{ Vector3.new(60, 0, -236), Vector3.new(63, 0, -238) },
+		{ Vector3.new(88, 0, -222), Vector3.new(85, 0, -219) },
+	},
+
+	-- Очередь на остановке (смотрят на дорогу)
+	BusQueue = {
+		{ Vector3.new(17, 0, -206), 270 },
+		{ Vector3.new(17, 0, -210), 270 },
+		{ Vector3.new(31, 0, -16), 0 },
+	},
+
+	-- Выгульщики собак (гуляют по своим линиям)
+	DogWalkers = {
+		{ Vector3.new(15, 0, 40), Vector3.new(15, 0, 160) },
+		{ Vector3.new(-15, 0, 60), Vector3.new(-15, 0, 170) },
 	},
 }
 

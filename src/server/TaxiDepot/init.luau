@@ -179,10 +179,12 @@ local function buildBuilding()
 	local clerkRig = NPC.makeRig(CFrame.new(D.Clerk.X, floorTop, D.Clerk.Z) * CFrame.Angles(0, math.pi, 0))
 	clerkRig.model.Name = "Clerk"
 	-- фиксируем позу один раз (модуль NPC его не анимирует)
-	local base = clerkRig.origin * CFrame.Angles(0, 0, 0)
+	local base = clerkRig.origin
 	clerkRig.torso.CFrame = base * CFrame.new(0, 3.1, 0)
 	clerkRig.head.CFrame = base * CFrame.new(0, 5, 0)
-	clerkRig.hair.CFrame = base * CFrame.new(0, 5.72, 0)
+	if clerkRig.hair then
+		clerkRig.hair.CFrame = base * CFrame.new(0, 5.72, 0)
+	end
 	clerkRig.legL.CFrame = base * CFrame.new(-0.52, 2.1, 0) * CFrame.new(0, -1, 0)
 	clerkRig.legR.CFrame = base * CFrame.new(0.52, 2.1, 0) * CFrame.new(0, -1, 0)
 	clerkRig.armL.CFrame = base * CFrame.new(-1.36, 4, 0) * CFrame.Angles(math.rad(-50), 0, 0) * CFrame.new(0, -0.95, 0)

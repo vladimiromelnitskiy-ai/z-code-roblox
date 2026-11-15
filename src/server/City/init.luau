@@ -1,7 +1,8 @@
--- Построение каркаса города (мини-этап 1): местность, дороги, река с мостом,
--- районы, колесо обозрения, освещение. Вся статика генерируется кодом,
--- планировка — в src/shared/Config.
+-- Каркас и детали города: местность, дороги с тротуарами и зебрами,
+-- детализированные здания (офисы, террасы, витрины, ратуша с часами),
+-- уличная мебель, светофоры и маячки Белиша, парк, набережная.
 
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
@@ -11,6 +12,13 @@ local City = {}
 
 local cityModel
 
+-- Анимируемые объекты
+local trafficLights: { { red: Part, yellow: Part, green: Part, phase: number } } = {}
+local beacons: { { globe: Part, phase: number } } = {}
+local clockHands: { { part: Part, len: number, speed: number, base: CFrame } } = {}
+
+-- === ПАЛИТРЫ ===
+
 local COLORS = {
 	Asphalt = Color3.fromRGB(50, 50, 54),
 	Line = Color3.fromRGB(240, 240, 230),
@@ -19,19 +27,68 @@ local COLORS = {
 	Concrete = Color3.fromRGB(158, 155, 148),
 	Plaza = Color3.fromRGB(180, 173, 160),
 	Booth = Color3.fromRGB(196, 40, 40),
-	WallLight = Color3.fromRGB(214, 210, 200),
-	WallMid = Color3.fromRGB(160, 165, 172),
-	WallDark = Color3.fromRGB(110, 114, 122),
-	Glass = Color3.fromRGB(90, 120, 150),
-	HouseWall = { Color3.fromRGB(226, 214, 190), Color3.fromRGB(214, 178, 148), Color3.fromRGB(200, 190, 180) },
-	Roof = Color3.fromRGB(90, 70, 60),
 	Trunk = Color3.fromRGB(96, 70, 48),
-	Leaf = { Color3.fromRGB(70, 130, 60), Color3.fromRGB(90, 150, 70), Color3.fromRGB(60, 115, 55) },
 	Pole = Color3.fromRGB(60, 60, 64),
 	Lamp = Color3.fromRGB(255, 240, 200),
+	White = Color3.fromRGB(238, 235, 226),
+	Glass = Color3.fromRGB(105, 135, 160),
+	Stone = Color3.fromRGB(196, 192, 182),
+	StoneDark = Color3.fromRGB(150, 146, 138),
+	Sidewalk = Color3.fromRGB(168, 164, 156),
+	Cobble = Color3.fromRGB(140, 136, 128),
+	Roof = Color3.fromRGB(90, 70, 60),
+	Dark = Color3.fromRGB(40, 40, 44),
 }
 
--- Утилита: создать закреплённую деталь в модели города
+local BRICKS = {
+	Color3.fromRGB(168, 88, 66),
+	Color3.fromRGB(150, 78, 58),
+	Color3.fromRGB(194, 170, 120),
+	Color3.fromRGB(180, 158, 112),
+}
+
+local OFFICE_WALLS = {
+	Color3.fromRGB(178, 178, 176),
+	Color3.fromRGB(160, 168, 176),
+	Color3.fromRGB(196, 190, 178),
+	Color3.fromRGB(150, 155, 165),
+}
+
+local DOOR_COLORS = {
+	Color3.fromRGB(50, 90, 160),
+	Color3.fromRGB(170, 60, 50),
+	Color3.fromRGB(60, 130, 80),
+	Color3.fromRGB(200, 150, 50),
+	Color3.fromRGB(70, 70, 80),
+	Color3.fromRGB(150, 90, 160),
+}
+
+local CAR_COLORS = {
+	Color3.fromRGB(200, 200, 205),
+	Color3.fromRGB(40, 42, 48),
+	Color3.fromRGB(160, 40, 40),
+	Color3.fromRGB(50, 70, 130),
+	Color3.fromRGB(90, 110, 90),
+	Color3.fromRGB(220, 180, 60),
+}
+
+local FLOWERS = {
+	Color3.fromRGB(220, 70, 90),
+	Color3.fromRGB(245, 210, 80),
+	Color3.fromRGB(240, 150, 170),
+	Color3.fromRGB(245, 245, 240),
+	Color3.fromRGB(150, 110, 200),
+}
+
+local LEAF_COLORS = {
+	Color3.fromRGB(70, 130, 60),
+	Color3.fromRGB(90, 150, 70),
+	Color3.fromRGB(60, 115, 55),
+	Color3.fromRGB(110, 160, 75),
+}
+
+-- === БАЗОВЫЕ ХЕЛПЕРЫ ===
+
 local function part(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
@@ -54,11 +111,17 @@ local function box(
 	sz: number,
 	color: Color3,
 	material: Enum.Material?
-)
+): Part
 	return part(Vector3.new(sx, sy, sz), CFrame.new(x, y, z), color, material)
 end
 
--- Вертикальный цилиндр (полюс, ствол): ось цилиндра X -> поворот вокруг Z
+local function ball(x: number, y: number, z: number, diameter: number, color: Color3, material: Enum.Material?): Part
+	local p = part(Vector3.new(diameter, diameter, diameter), CFrame.new(x, y, z), color, material)
+	p.Shape = Enum.PartType.Ball
+	return p
+end
+
+-- Вертикальный цилиндр
 local function pole(
 	x: number,
 	y: number,
@@ -67,13 +130,12 @@ local function pole(
 	diameter: number,
 	color: Color3,
 	material: Enum.Material?
-)
+): Part
 	local cf = CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.rad(90))
-	local p = part(Vector3.new(height, diameter, diameter), cf, color, material)
-	return p
+	return part(Vector3.new(height, diameter, diameter), cf, color, material)
 end
 
--- Горизонтальный плоский диск (фонтан, пруд): ось цилиндра -> Y
+-- Плоский горизонтальный диск
 local function disc(
 	x: number,
 	y: number,
@@ -82,21 +144,27 @@ local function disc(
 	diameter: number,
 	color: Color3,
 	material: Enum.Material?
-)
+): Part
 	local cf = CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.rad(90))
 	return part(Vector3.new(thickness, diameter, diameter), cf, color, material)
 end
 
-local function neonLine(x: number, y: number, z: number, sx: number, sz: number)
+local function wedge(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): Part
+	local p = part(size, cf, color, material)
+	p.Shape = Enum.PartType.Wedge
+	return p
+end
+
+local function neonLine(x: number, y: number, z: number, sx: number, sz: number): Part
 	local p = part(Vector3.new(sx, 0.06, sz), CFrame.new(x, y, z), COLORS.Line, Enum.Material.Neon)
 	p.Transparency = 0.35
 	p.CanCollide = false
 	return p
 end
 
-local function billboard(parent: Part, text: string, studOffsetY: number)
+local function billboard(parent: Part, text: string, studOffsetY: number, width: number?)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.new(0, 260, 0, 64)
+	gui.Size = UDim2.new(0, width or 260, 0, 64)
 	gui.StudsOffset = Vector3.new(0, studOffsetY, 0)
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = 220
@@ -110,55 +178,80 @@ local function billboard(parent: Part, text: string, studOffsetY: number)
 	label.TextStrokeTransparency = 0.4
 	label.Parent = gui
 	gui.Parent = parent
-	return gui
 end
 
--- === МЕСТНОСТЬ ===
+-- Текст на грани детали (вывески, часы)
+local function surfaceText(parent: Part, text: string, face: Enum.NormalId, textColor: Color3?)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = textColor or Color3.new(1, 1, 1)
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.Parent = gui
+	gui.Parent = parent
+	return label
+end
+
+local function newModel(name: string): Model
+	local m = Instance.new("Model")
+	m.Name = name
+	m.Parent = cityModel
+	return m
+end
+
+-- === МЕСТНОСТЬ И ДОРОГИ ===
 
 local function buildGround()
 	local C = Config.City
 	local half = C.MapSize / 2
 	local riverNear, riverFar = C.River.Near, C.River.Far
 
-	-- Северная часть (весь город)
 	box(0, -2, (-half + riverNear) / 2, C.MapSize, 4, riverNear + half, COLORS.Grass, Enum.Material.Grass)
-	-- Южный берег
 	box(0, -2, (riverFar + half) / 2, C.MapSize, 4, half - riverFar, COLORS.Grass, Enum.Material.Grass)
 
-	-- Река
 	local water =
 		box(0, -1.9, (riverNear + riverFar) / 2, C.MapSize, 2, riverFar - riverNear, COLORS.Water, Enum.Material.Water)
 	water.Transparency = 0.35
 	water.CanCollide = false
 
-	-- Бетонные парапеты вдоль берега
 	box(0, 0.35, riverNear + 1, C.MapSize, 0.7, 2, COLORS.Concrete, Enum.Material.Concrete)
 	box(0, 0.35, riverFar - 1, C.MapSize, 0.7, 2, COLORS.Concrete, Enum.Material.Concrete)
 end
-
--- === ДОРОГИ ===
 
 local function buildRoads()
 	local C = Config.City
 	local half = C.MapSize / 2
 	local w = C.RoadWidth
 
-	-- Вертикальные (северная часть, до реки); главная дорога BridgeX идёт до самого юга
 	for _, x in C.VerticalRoadsX do
 		local z1 = C.River.Near
 		box(x, 0.05, (-half + z1) / 2, w, 0.4, z1 + half, COLORS.Asphalt, Enum.Material.Asphalt)
 		neonLine(x, 0.36, (-half + z1) / 2, 0.6, z1 + half)
 	end
-	-- Продолжение главной дороги по южному берегу
 	local southFrom, southTo = C.River.Far, half
 	box(C.BridgeX, 0.05, (southFrom + southTo) / 2, w, 0.4, southTo - southFrom, COLORS.Asphalt, Enum.Material.Asphalt)
 	neonLine(C.BridgeX, 0.36, (southFrom + southTo) / 2, 0.6, southTo - southFrom)
 
-	-- Горизонтальные (вся ширина карты)
 	for _, z in C.HorizontalRoadsZ do
 		box(0, 0.1, z, C.MapSize, 0.4, w, COLORS.Asphalt, Enum.Material.Asphalt)
 		neonLine(0, 0.41, z, C.MapSize, 0.6)
 	end
+end
+
+local function vintageLamp(x: number, z: number)
+	pole(x, 2.6, z, 5.2, 0.5, COLORS.Pole, Enum.Material.Metal)
+	local globe = ball(x, 5.6, z, 1.6, COLORS.Lamp, Enum.Material.Neon)
+	local light = Instance.new("PointLight")
+	light.Range = 20
+	light.Brightness = 1.2
+	light.Color = COLORS.Lamp
+	light.Parent = globe
 end
 
 local function buildBridge()
@@ -170,105 +263,576 @@ local function buildBridge()
 	neonLine(C.BridgeX, 0.36, zc, 0.6, deckLen)
 
 	local railX = C.BridgeWidth / 2 - 0.6
-	box(C.BridgeX - railX, 1.8, zc, 0.8, 3, deckLen, COLORS.WallDark, Enum.Material.Concrete)
-	box(C.BridgeX + railX, 1.8, zc, 0.8, 3, deckLen, COLORS.WallDark, Enum.Material.Concrete)
+	box(C.BridgeX - railX, 1.8, zc, 0.8, 3, deckLen, COLORS.StoneDark, Enum.Material.Concrete)
+	box(C.BridgeX + railX, 1.8, zc, 0.8, 3, deckLen, COLORS.StoneDark, Enum.Material.Concrete)
 
-	-- Опоры в воде
 	for _, zz in { zc - 18, zc + 18 } do
 		for _, xx in { C.BridgeX - 10, C.BridgeX + 10 } do
 			pole(xx, -2, zz, 6, 3, COLORS.Concrete, Enum.Material.Concrete)
 		end
 	end
+
+	vintageLamp(C.BridgeX - 13, C.River.Near + 3)
+	vintageLamp(C.BridgeX + 13, C.River.Near + 3)
+	vintageLamp(C.BridgeX - 13, C.River.Far - 3)
+	vintageLamp(C.BridgeX + 13, C.River.Far - 3)
 end
 
--- === ДЕЛОВОЙ РАЙОН ===
+local function freeSegments(breaks: { number }, lo: number, hi: number, pad: number): { { number } }
+	local segs: { { number } } = {}
+	local cursor = lo
+	for _, b in breaks do
+		local b0, b1 = b - pad, b + pad
+		if b0 > cursor then
+			table.insert(segs, { cursor, math.min(b0, hi) })
+		end
+		cursor = math.max(cursor, b1)
+	end
+	if cursor < hi then
+		table.insert(segs, { cursor, hi })
+	end
+	return segs
+end
 
-local function buildBusiness()
-	-- Офисы между дорогами (x: -280 и -140 вертикальные, z: -280 и -140 горизонтальные)
-	local cols = { { x = -322, maxW = 44 }, { x = -210, maxW = 88 }, { x = -95, maxW = 44 } }
-	local rows = { { z = -318, maxD = 44 }, { z = -212, maxD = 88 } }
-	local palette = { COLORS.WallLight, COLORS.WallMid, COLORS.WallDark, Color3.fromRGB(150, 160, 175) }
+local function buildSidewalks()
+	local C = Config.City
+	local half = C.MapSize / 2
+	local off = C.RoadWidth / 2 + 3
 
-	for _, col in cols do
-		for _, row in rows do
-			local w = rng:NextInteger(36, col.maxW)
-			local d = rng:NextInteger(36, row.maxD)
-			local h = rng:NextInteger(24, 64)
-			local color = palette[rng:NextInteger(1, #palette)]
+	for _, x in C.VerticalRoadsX do
+		local segs = freeSegments(C.HorizontalRoadsZ, -half, C.River.Near - 6, 15)
+		for _, side in { -1, 1 } do
+			for _, s in segs do
+				box(
+					x + side * off,
+					0.1,
+					(s[1] + s[2]) / 2,
+					6,
+					0.6,
+					s[2] - s[1],
+					COLORS.Sidewalk,
+					Enum.Material.Concrete
+				)
+			end
+		end
+		if x == C.BridgeX then
+			for _, side in { -1, 1 } do
+				box(
+					x + side * off,
+					0.1,
+					(C.River.Far + 6 + half) / 2,
+					6,
+					0.6,
+					half - C.River.Far - 6,
+					COLORS.Sidewalk,
+					Enum.Material.Concrete
+				)
+			end
+		end
+	end
 
-			box(col.x, h / 2, row.z, w, h, d, color, Enum.Material.Concrete)
-			box(col.x, h + 0.5, row.z, w + 2, 1, d + 2, COLORS.WallDark, Enum.Material.Concrete)
-
-			-- Остекление (передний и задний фасады)
-			local glass = part(
-				Vector3.new(w * 0.72, h * 0.72, 0.3),
-				CFrame.new(col.x, h / 2, row.z + d / 2 + 0.1),
-				COLORS.Glass,
-				Enum.Material.Glass
-			)
-			glass.Transparency = 0.45
-			local glass2 = part(
-				Vector3.new(w * 0.72, h * 0.72, 0.3),
-				CFrame.new(col.x, h / 2, row.z - d / 2 - 0.1),
-				COLORS.Glass,
-				Enum.Material.Glass
-			)
-			glass2.Transparency = 0.45
+	for _, z in C.HorizontalRoadsZ do
+		local segs = freeSegments(C.VerticalRoadsX, -half, half, 15)
+		for _, side in { -1, 1 } do
+			for _, s in segs do
+				box(
+					(s[1] + s[2]) / 2,
+					0.16,
+					z + side * off,
+					s[2] - s[1],
+					0.6,
+					6,
+					COLORS.Sidewalk,
+					Enum.Material.Concrete
+				)
+			end
 		end
 	end
 end
 
--- === СИТИ-ЦЕНТР: площадь, ратуша, фонтан, будки ===
+-- Зебры на всех перекрёстках + маячки Белиша на главном проспекте
+local function buildCrosswalks()
+	local C = Config.City
+
+	for _, vx in C.VerticalRoadsX do
+		for _, hz in C.HorizontalRoadsZ do
+			for _, dx in { -8, -4, 0, 4, 8 } do
+				local p = part(
+					Vector3.new(1.4, 0.06, 8),
+					CFrame.new(vx + dx, 0.28, hz - 20),
+					COLORS.Line,
+					Enum.Material.SmoothPlastic
+				)
+				p.CanCollide = false
+			end
+		end
+	end
+
+	for _, z in C.BelishaZebras do
+		for _, side in { -15, 15 } do
+			local x = side
+			pole(x, 1.7, z, 3.4, 0.45, COLORS.Pole, Enum.Material.Metal)
+			local band1 = disc(x, 1.1, z, 0.5, 0.5, COLORS.Dark)
+			band1.CanCollide = false
+			local band2 = disc(x, 2.4, z, 0.5, 0.5, COLORS.Dark)
+			band2.CanCollide = false
+			local globe = ball(x, 4.1, z, 1.5, Color3.fromRGB(255, 210, 60), Enum.Material.Neon)
+			table.insert(beacons, { globe = globe, phase = (side > 0) and 0 or 0.35 })
+		end
+	end
+end
+
+-- === ДЕЛОВОЙ РАЙОН: ДЕТАЛИЗИРОВАННЫЕ ОФИСЫ ===
+
+local function windowBand(centerCF: CFrame, len: number, mullions: number)
+	local glass = part(Vector3.new(len * 0.8, 3, 0.3), centerCF, COLORS.Glass, Enum.Material.Glass)
+	glass.Transparency = 0.45
+	part(Vector3.new(len * 0.86, 0.5, 0.45), centerCF * CFrame.new(0, 1.75, 0), COLORS.White)
+	part(Vector3.new(len * 0.86, 0.5, 0.45), centerCF * CFrame.new(0, -1.75, 0), COLORS.White)
+	if mullions > 0 then
+		for i = 1, mullions do
+			local offset = -len * 0.4 + (i * len * 0.8 / (mullions + 1))
+			part(Vector3.new(0.35, 3, 0.4), centerCF * CFrame.new(offset, 0, 0), COLORS.White)
+		end
+	end
+end
+
+local function detailedOffice(x: number, z: number, w: number, d: number, h: number, wall: Color3, isTallest: boolean)
+	local model = newModel("Office")
+
+	local function mpart(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?)
+		local p = part(size, cf, color, material)
+		p.Parent = model
+		return p
+	end
+
+	mpart(Vector3.new(w, h, d), CFrame.new(x, h / 2, z), wall, Enum.Material.Concrete)
+	mpart(Vector3.new(w + 0.8, 5, d + 0.8), CFrame.new(x, 2.5, z), COLORS.StoneDark, Enum.Material.Concrete)
+
+	local floors = math.max(1, math.floor((h - 5) / 7))
+	for i = 1, floors do
+		local y = 8.5 + (i - 1) * 7
+		windowBand(CFrame.new(x, y, z - d / 2 - 0.15), w, 3)
+		windowBand(CFrame.new(x, y, z + d / 2 + 0.15) * CFrame.Angles(0, math.rad(180), 0), w, 0)
+		windowBand(CFrame.new(x - w / 2 - 0.15, y, z) * CFrame.Angles(0, math.rad(90), 0), d, 0)
+		windowBand(CFrame.new(x + w / 2 + 0.15, y, z) * CFrame.Angles(0, math.rad(-90), 0), d, 0)
+	end
+
+	-- Вход
+	mpart(Vector3.new(4.5, 6.4, 0.4), CFrame.new(x - w * 0.25, 3.2, z - d / 2 - 0.2), COLORS.Dark, Enum.Material.Glass)
+	mpart(
+		Vector3.new(6.5, 0.5, 2.4),
+		CFrame.new(x - w * 0.25, 6.8, z - d / 2 - 1.1),
+		COLORS.StoneDark,
+		Enum.Material.Concrete
+	)
+	local lobbyWin = mpart(
+		Vector3.new(w * 0.3, 3.6, 0.35),
+		CFrame.new(x + w * 0.25, 3.2, z - d / 2 - 0.15),
+		COLORS.Glass,
+		Enum.Material.Glass
+	)
+	lobbyWin.Transparency = 0.4
+
+	-- Карниз и парапет
+	mpart(Vector3.new(w + 1.6, 0.9, d + 1.6), CFrame.new(x, h + 0.45, z), COLORS.Stone, Enum.Material.Concrete)
+	mpart(Vector3.new(w + 1.6, 1.1, 0.5), CFrame.new(x, h + 1.4, z - d / 2 - 0.55), wall, Enum.Material.Concrete)
+	mpart(Vector3.new(w + 1.6, 1.1, 0.5), CFrame.new(x, h + 1.4, z + d / 2 + 0.55), wall, Enum.Material.Concrete)
+
+	-- Кровельное оборудование
+	mpart(Vector3.new(4, 2, 3), CFrame.new(x - w * 0.25, h + 1.9, z), COLORS.StoneDark, Enum.Material.Metal)
+	mpart(Vector3.new(3, 1.6, 2.4), CFrame.new(x + w * 0.28, h + 1.6, z + d * 0.2), COLORS.Dark, Enum.Material.Metal)
+	if isTallest then
+		pole(x + w * 0.4, h + 6, z - d * 0.3, 8, 0.3, COLORS.Pole, Enum.Material.Metal)
+		ball(x + w * 0.4, h + 10.2, z - d * 0.3, 0.8, COLORS.Dark)
+	end
+end
+
+local function buildBusiness()
+	local cols = { { x = -322, maxW = 44 }, { x = -210, maxW = 88 }, { x = -95, maxW = 44 } }
+	local rows = { { z = -318, maxD = 44 }, { z = -212, maxD = 88 } }
+	local tallest = 0
+
+	local specs = {}
+	for _, col in cols do
+		for _, row in rows do
+			local h = rng:NextInteger(24, 64)
+			tallest = math.max(tallest, h)
+			table.insert(specs, {
+				x = col.x,
+				z = row.z,
+				w = rng:NextInteger(36, col.maxW),
+				d = rng:NextInteger(36, row.maxD),
+				h = h,
+				wall = OFFICE_WALLS[rng:NextInteger(1, #OFFICE_WALLS)],
+			})
+		end
+	end
+	for _, s in specs do
+		detailedOffice(s.x, s.z, s.w, s.d, s.h, s.wall, s.h == tallest)
+	end
+end
+
+-- === СТАРЫЙ КВАРТАЛ: ТЕРРАСНЫЕ РЯДЫ ===
+
+local function terraceRow(x0: number, zBack: number, count: number, facesSouth: boolean)
+	local model = newModel("Terrace")
+	local hw, hd = 13, 13
+	local totalW = hw * count
+	local frontSign = facesSouth and 1 or -1
+	local zc = facesSouth and (zBack + hd / 2) or (zBack - hd / 2)
+
+	local function mpart(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?)
+		local p = part(size, cf, color, material)
+		p.Parent = model
+		return p
+	end
+
+	local brick = BRICKS[rng:NextInteger(1, #BRICKS)]
+	mpart(Vector3.new(totalW, 9, hd), CFrame.new(x0 + totalW / 2, 4.5, zc), brick, Enum.Material.Brick)
+	mpart(
+		Vector3.new(totalW + 0.8, 0.9, hd + 0.8),
+		CFrame.new(x0 + totalW / 2, 9.4, zc),
+		COLORS.Stone,
+		Enum.Material.Concrete
+	)
+	mpart(
+		Vector3.new(totalW + 0.8, 0.4, hd + 1.6),
+		CFrame.new(x0 + totalW / 2, 9.9, zc),
+		COLORS.Roof,
+		Enum.Material.Slate
+	)
+
+	local front = zc + frontSign * (hd / 2 + 0.05)
+
+	for i = 0, count - 1 do
+		local hx = x0 + hw / 2 + i * hw
+
+		local doorColor = DOOR_COLORS[rng:NextInteger(1, #DOOR_COLORS)]
+		mpart(Vector3.new(3.2, 5.4, 0.35), CFrame.new(hx - hw * 0.28, 2.7, front + frontSign * 0.12), COLORS.White)
+		mpart(Vector3.new(2.4, 4.8, 0.3), CFrame.new(hx - hw * 0.28, 2.4, front + frontSign * 0.26), doorColor)
+		mpart(
+			Vector3.new(2.8, 0.5, 1.6),
+			CFrame.new(hx - hw * 0.28, 0.35, front + frontSign * 0.9),
+			COLORS.Stone,
+			Enum.Material.Concrete
+		)
+		mpart(
+			Vector3.new(0.5, 0.7, 0.5),
+			CFrame.new(hx - hw * 0.28 + 2.2, 4.6, front + frontSign * 0.3),
+			COLORS.Lamp,
+			Enum.Material.Neon
+		)
+
+		local function sashWindow(wx: number, wy: number)
+			mpart(Vector3.new(3.4, 3.4, 0.3), CFrame.new(wx, wy, front + frontSign * 0.1), COLORS.White)
+			local g = mpart(
+				Vector3.new(2.8, 2.8, 0.28),
+				CFrame.new(wx, wy, front + frontSign * 0.16),
+				COLORS.Glass,
+				Enum.Material.Glass
+			)
+			g.Transparency = 0.35
+			mpart(Vector3.new(0.3, 2.8, 0.32), CFrame.new(wx, wy, front + frontSign * 0.2), COLORS.White)
+		end
+		sashWindow(hx + hw * 0.16, 2.6)
+		sashWindow(hx - hw * 0.22, 6.8)
+		sashWindow(hx + hw * 0.22, 6.8)
+
+		mpart(
+			Vector3.new(hw - 0.5, 0.4, 0.5),
+			CFrame.new(hx, 4.6, front + frontSign * 0.15),
+			COLORS.Stone,
+			Enum.Material.Concrete
+		)
+	end
+
+	-- Трубы по швам домов
+	for i = 0, count - 1 do
+		if i % 2 == 0 then
+			local cx = x0 + i * hw
+			mpart(Vector3.new(1.6, 2.6, 1.6), CFrame.new(cx, 11.2, zc), brick, Enum.Material.Brick)
+			local pot = pole(cx, 13, zc, 1.6, 1, COLORS.Roof, Enum.Material.Slate)
+			pot.Parent = model
+		end
+	end
+
+	-- Булыжная дорожка перед домами
+	local pathZ = front + frontSign * 2.6
+	mpart(
+		Vector3.new(totalW, 0.3, 3.6),
+		CFrame.new(x0 + totalW / 2, 0.15, pathZ),
+		COLORS.Cobble,
+		Enum.Material.Cobblestone
+	)
+end
+
+local function buildOldTown()
+	terraceRow(20, 41.5, 6, true)
+	terraceRow(20, 116.5, 6, false)
+end
+
+-- === ЦЕНТР: ВИТРИНЫ ===
+
+local SHOPS = {
+	{ name = "The Blue Door Books", color = Color3.fromRGB(50, 90, 160) },
+	{ name = "Tea & Two Sugars", color = Color3.fromRGB(80, 140, 90) },
+	{ name = "Pie & Mash Co.", color = Color3.fromRGB(170, 60, 50) },
+	{ name = "Umbrella Port", color = Color3.fromRGB(70, 70, 80) },
+	{ name = "Reel Records", color = Color3.fromRGB(150, 90, 160) },
+}
+
+local function buildShops()
+	local count = #SHOPS
+	local sw = 12
+	local x0 = 30
+	local zBack = -175
+	local front = zBack + 16
+
+	local brick = BRICKS[rng:NextInteger(2, #BRICKS)]
+	part(Vector3.new(sw * count, 9, 16), CFrame.new(x0 + sw * count / 2, 4.5, zBack + 8), brick, Enum.Material.Brick)
+	part(
+		Vector3.new(sw * count + 1, 0.9, 17),
+		CFrame.new(x0 + sw * count / 2, 9.4, zBack + 8),
+		COLORS.Stone,
+		Enum.Material.Concrete
+	)
+
+	for i, shop in SHOPS do
+		local cx = x0 + sw * (i - 0.5)
+
+		local fascia = part(Vector3.new(sw - 0.6, 1.8, 0.4), CFrame.new(cx, 7.6, front + 0.2), shop.color)
+		surfaceText(fascia, shop.name, Enum.NormalId.Front)
+
+		part(Vector3.new(sw - 2.4, 4, 0.3), CFrame.new(cx, 3.4, front + 0.1), COLORS.White)
+		local g =
+			part(Vector3.new(sw - 3.2, 3.2, 0.26), CFrame.new(cx, 3.4, front + 0.16), COLORS.Glass, Enum.Material.Glass)
+		g.Transparency = 0.35
+		part(Vector3.new(sw - 1.6, 0.5, 0.9), CFrame.new(cx, 1.3, front + 0.4), COLORS.Stone, Enum.Material.Concrete)
+
+		part(Vector3.new(2.2, 5.4, 0.3), CFrame.new(cx + sw * 0.32, 2.9, front + 0.15), shop.color)
+		local dg = part(
+			Vector3.new(1.4, 3, 0.26),
+			CFrame.new(cx + sw * 0.32, 3.6, front + 0.2),
+			COLORS.Glass,
+			Enum.Material.Glass
+		)
+		dg.Transparency = 0.4
+
+		part(
+			Vector3.new(sw - 1.6, 0.3, 3),
+			CFrame.new(cx, 6.1, front + 1.4) * CFrame.Angles(math.rad(-28), 0, 0),
+			COLORS.Booth
+		)
+		part(
+			Vector3.new(sw - 5.4, 0.3, 3),
+			CFrame.new(cx, 6.1, front + 1.4) * CFrame.Angles(math.rad(-28), 0, 0),
+			COLORS.White
+		)
+
+		ball(cx - 2.5, 1.9, front - 0.2, 1.1, FLOWERS[rng:NextInteger(1, #FLOWERS)])
+		part(Vector3.new(1.4, 1.8, 1.1), CFrame.new(cx + 1.5, 2.2, front - 0.3), COLORS.Booth, Enum.Material.Wood)
+		part(
+			Vector3.new(1, 2.4, 0.9),
+			CFrame.new(cx + 3.2, 2.5, front - 0.3),
+			Color3.fromRGB(230, 220, 200),
+			Enum.Material.Wood
+		)
+
+		part(Vector3.new(0.8, 8, 0.6), CFrame.new(cx + sw / 2, 4.5, front + 0.2), COLORS.White)
+	end
+end
+
+-- === ЦЕНТР: РАТУША, ПЛОЩАДЬ, РЫНОК ===
+
+local function bench(x: number, z: number, yaw: number)
+	local model = newModel("Bench")
+	local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yaw), 0)
+	local function mpart(size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?)
+		local p = part(size, cf:ToWorldSpace(offset), color, material)
+		p.Parent = model
+		return p
+	end
+	mpart(Vector3.new(6, 0.35, 2), CFrame.new(0, 0.95, 0), COLORS.Trunk, Enum.Material.Wood)
+	mpart(Vector3.new(6, 1.5, 0.35), CFrame.new(0, 1.75, -0.85), COLORS.Trunk, Enum.Material.Wood)
+	mpart(Vector3.new(0.4, 0.8, 1.6), CFrame.new(-2.5, 0.4, 0), COLORS.Pole, Enum.Material.Metal)
+	mpart(Vector3.new(0.4, 0.8, 1.6), CFrame.new(2.5, 0.4, 0), COLORS.Pole, Enum.Material.Metal)
+end
+
+local function buildTownHall()
+	local hx, hz = 75, -276
+	local model = newModel("TownHall")
+
+	local function mpart(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?)
+		local p = part(size, cf, color, material)
+		p.Parent = model
+		return p
+	end
+
+	mpart(Vector3.new(78, 0.6, 10), CFrame.new(hx, 0.3, hz + 16), COLORS.Stone, Enum.Material.Concrete)
+	mpart(Vector3.new(74, 0.6, 6), CFrame.new(hx, 0.9, hz + 14), COLORS.Stone, Enum.Material.Concrete)
+	mpart(Vector3.new(70, 26, 22), CFrame.new(hx, 13.9, hz), COLORS.Stone, Enum.Material.Concrete)
+	mpart(Vector3.new(74, 1.2, 26), CFrame.new(hx, 27.5, hz), COLORS.StoneDark, Enum.Material.Concrete)
+
+	-- Колоннада с капителями
+	for i = 0, 5 do
+		local cx = hx - 30 + i * 12
+		local col = part(
+			Vector3.new(20, 2.4, 2.4),
+			CFrame.new(cx, 11.9, hz + 14) * CFrame.Angles(0, 0, math.rad(90)),
+			COLORS.White,
+			Enum.Material.Marble
+		)
+		col.Shape = Enum.PartType.Cylinder
+		col.Parent = model
+		mpart(Vector3.new(3, 0.8, 3), CFrame.new(cx, 21.5, hz + 14), COLORS.White, Enum.Material.Marble)
+		mpart(Vector3.new(3.2, 0.8, 3.2), CFrame.new(cx, 2.1, hz + 14), COLORS.White, Enum.Material.Marble)
+	end
+
+	-- Фронтон
+	local pw = 66
+	for i = 0, 9 do
+		local segW = pw / 10
+		wedge(
+			Vector3.new(segW + 0.5, 4 - i * 0.35, 4),
+			CFrame.new(hx - pw / 2 + segW * (i + 0.5), 28.1 + i * 0.8, hz + 15.5) * CFrame.Angles(0, math.rad(90), 0),
+			COLORS.White,
+			Enum.Material.Marble
+		)
+	end
+
+	-- Часовая башня (отсылка к Биг-Бену)
+	local tz = hz + 2
+	mpart(Vector3.new(8, 16, 8), CFrame.new(hx, 36, tz), COLORS.Stone, Enum.Material.Concrete)
+	mpart(Vector3.new(9, 1, 9), CFrame.new(hx, 44.5, tz), COLORS.StoneDark, Enum.Material.Concrete)
+	local face = disc(hx, 39, tz - 4.2, 0.5, 6, COLORS.White)
+	surfaceText(face, "XII · III · VI · IX", Enum.NormalId.Front, Color3.fromRGB(40, 40, 44))
+	local handBase = CFrame.new(hx, 39, tz - 4.6)
+	local minute = mpart(Vector3.new(0.35, 2.4, 0.2), handBase, COLORS.Dark)
+	local hour = mpart(Vector3.new(0.45, 1.6, 0.2), handBase, COLORS.Dark)
+	table.insert(clockHands, { part = minute, len = 2.4, speed = 2 * math.pi / 60, base = handBase })
+	table.insert(clockHands, { part = hour, len = 1.6, speed = 2 * math.pi / 720, base = handBase })
+	wedge(
+		Vector3.new(6, 5, 6),
+		CFrame.new(hx, 47.5, tz) * CFrame.Angles(0, math.rad(45), 0),
+		COLORS.Roof,
+		Enum.Material.Slate
+	)
+	wedge(
+		Vector3.new(6, 5, 6),
+		CFrame.new(hx, 47.5, tz) * CFrame.Angles(0, math.rad(135), 0),
+		COLORS.Roof,
+		Enum.Material.Slate
+	)
+	ball(hx, 50.5, tz, 1.2, COLORS.Booth, Enum.Material.Metal)
+end
 
 local function buildCenter()
 	local plazaX, plazaZ = 75, -250
 
-	-- Площадь
 	box(plazaX, 0.12, plazaZ, 130, 0.24, 80, COLORS.Plaza, Enum.Material.Concrete)
+	buildTownHall()
 
-	-- Ратуша (северный край площади)
-	local hx, hz = plazaX, plazaZ - 26
-	box(hx, 14, hz, 70, 28, 22, COLORS.WallLight, Enum.Material.Concrete)
-	box(hx, 28.8, hz, 74, 1.6, 26, COLORS.WallDark, Enum.Material.Concrete)
-	for i = 0, 5 do
-		local cx = hx - 30 + i * 12
-		pole(cx, 9, hz + 14, 18, 2.4, COLORS.WallLight, Enum.Material.Marble)
-	end
-
-	-- Фонтан в центре площади
 	local fx, fz = plazaX, plazaZ + 8
-	disc(fx, 0.5, fz, 1, 16, COLORS.Concrete, Enum.Material.Concrete)
+	disc(fx, 0.5, fz, 1, 16, COLORS.Stone, Enum.Material.Concrete)
 	local water = disc(fx, 0.9, fz, 0.5, 13, COLORS.Water, Enum.Material.Water)
 	water.Transparency = 0.3
 	water.CanCollide = false
-	pole(fx, 3, fz, 5, 2, COLORS.Concrete, Enum.Material.Concrete)
-	local top = Instance.new("Part")
-	top.Shape = Enum.PartType.Ball
-	top.Size = Vector3.new(3, 3, 3)
-	top.CFrame = CFrame.new(fx, 6, fz)
-	top.Color = COLORS.Concrete
-	top.Material = Enum.Material.Concrete
-	top.Anchored = true
-	top.Parent = cityModel
+	pole(fx, 3, fz, 5, 2, COLORS.Stone, Enum.Material.Concrete)
+	ball(fx, 6, fz, 3, COLORS.Stone, Enum.Material.Concrete)
 
-	-- Красные телефонные будки (кино-атмосфера)
 	for _, offset in { { -56, 28 }, { 56, 28 } } do
 		local bx, bz = plazaX + offset[1], plazaZ + offset[2]
-		box(bx, 4, bz, 4, 8, 4, COLORS.Booth, Enum.Material.SmoothPlastic)
+		box(bx, 4, bz, 4, 8, 4, COLORS.Booth)
 		local win = box(bx, 5, bz, 4.2, 4, 4.2, Color3.fromRGB(40, 40, 44), Enum.Material.Glass)
 		win.Transparency = 0.4
+		wedge(Vector3.new(4.4, 1, 4.4), CFrame.new(bx, 8.5, bz), COLORS.Booth)
 	end
 
-	-- Скамейки
-	for _, offset in { { -30, 20 }, { 30, 20 }, { 0, -6 } } do
-		box(plazaX + offset[1], 0.8, plazaZ + offset[2], 8, 0.5, 2.5, COLORS.Trunk, Enum.Material.Wood)
+	bench(45, -230, 180)
+	bench(105, -230, 180)
+	bench(75, -256, 0)
+
+	-- Рыночные палатки
+	for _, sx in { 50, 100 } do
+		local model = newModel("Stall")
+		local function mpart(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?)
+			local p = part(size, cf, color, material)
+			p.Parent = model
+			return p
+		end
+		local sz = -222
+		for _, corner in { { -4, -2 }, { 4, -2 }, { -4, 2 }, { 4, 2 } } do
+			mpart(
+				Vector3.new(0.4, 6, 0.4),
+				CFrame.new(sx + corner[1], 3, sz + corner[2]),
+				COLORS.Trunk,
+				Enum.Material.Wood
+			)
+		end
+		mpart(Vector3.new(9, 0.5, 5), CFrame.new(sx, 2.8, sz), COLORS.Trunk, Enum.Material.Wood)
+		mpart(
+			Vector3.new(9.6, 0.3, 2.6),
+			CFrame.new(sx, 6.4, sz - 1.2) * CFrame.Angles(math.rad(14), 0, 0),
+			COLORS.Booth
+		)
+		mpart(
+			Vector3.new(4.8, 0.3, 2.6),
+			CFrame.new(sx - 2.4, 6.4, sz - 1.2) * CFrame.Angles(math.rad(14), 0, 0),
+			COLORS.White
+		)
+		mpart(
+			Vector3.new(4.8, 0.3, 2.6),
+			CFrame.new(sx + 2.4, 6.4, sz - 1.2) * CFrame.Angles(math.rad(14), 0, 0),
+			COLORS.White
+		)
+		for i = -1, 1 do
+			local fruit = ball(sx + i * 2.6, 3.5, sz, 1.2, FLOWERS[rng:NextInteger(1, #FLOWERS)])
+			fruit.Parent = model
+			mpart(
+				Vector3.new(1.4, 1.2, 1.2),
+				CFrame.new(sx + i * 2.6 + 1.2, 3.6, sz),
+				Color3.fromRGB(200, 170, 110),
+				Enum.Material.Wood
+			)
+		end
 	end
 end
 
 -- === ПАРК ===
 
+local function tree(x: number, z: number)
+	local h = rng:NextNumber(5, 7)
+	pole(x, h / 2, z, h, 1.4, COLORS.Trunk, Enum.Material.Wood)
+	ball(x, h + 1.4, z, rng:NextNumber(7, 9), LEAF_COLORS[rng:NextInteger(1, #LEAF_COLORS)], Enum.Material.Grass)
+	ball(
+		x + 1.8,
+		h - 0.4,
+		z + 1.2,
+		rng:NextNumber(4.5, 6),
+		LEAF_COLORS[rng:NextInteger(1, #LEAF_COLORS)],
+		Enum.Material.Grass
+	)
+	ball(
+		x - 1.6,
+		h - 0.2,
+		z - 1.4,
+		rng:NextNumber(4.5, 6),
+		LEAF_COLORS[rng:NextInteger(1, #LEAF_COLORS)],
+		Enum.Material.Grass
+	)
+end
+
 local function buildPark()
-	-- Деревья (фиксированные позиции между дорогой x=280)
+	box(300, 0.1, -110, 5, 0.2, 110, COLORS.Cobble, Enum.Material.Cobblestone)
+	box(300, 0.1, -185, 60, 0.2, 5, COLORS.Cobble, Enum.Material.Cobblestone)
+
+	local pond = disc(310, 0.3, -160, 0.6, 40, COLORS.Water, Enum.Material.Water)
+	pond.Transparency = 0.35
+	pond.CanCollide = false
+	local ring = disc(310, 0.22, -160, 0.44, 46, COLORS.Stone, Enum.Material.Concrete)
+	ring.CanCollide = false
+
 	local spots = {
 		{ 232, -322 },
 		{ 258, -322 },
@@ -288,69 +852,28 @@ local function buildPark()
 		{ 258, -66 },
 		{ 306, -66 },
 		{ 332, -66 },
+		{ 226, -300 },
+		{ 262, -92 },
 	}
 	for _, s in spots do
-		local leafColor = COLORS.Leaf[rng:NextInteger(1, #COLORS.Leaf)]
-		local h = rng:NextNumber(4.5, 6.5)
-		pole(s[1], h / 2, s[2], h, 1.2, COLORS.Trunk, Enum.Material.Wood)
-		local ball = Instance.new("Part")
-		ball.Shape = Enum.PartType.Ball
-		local r = rng:NextNumber(4, 6)
-		ball.Size = Vector3.new(r, r, r)
-		ball.CFrame = CFrame.new(s[1], h + r / 2 - 0.5, s[2])
-		ball.Color = leafColor
-		ball.Material = Enum.Material.Grass
-		ball.Anchored = true
-		ball.Parent = cityModel
+		tree(s[1], s[2])
 	end
 
-	-- Пруд
-	local pond = disc(310, 0.3, -160, 0.6, 40, COLORS.Water, Enum.Material.Water)
-	pond.Transparency = 0.35
-	pond.CanCollide = false
-	local ring = disc(310, 0.25, -160, 0.5, 44, COLORS.Concrete, Enum.Material.Concrete)
-	ring.CanCollide = false
-
-	-- Скамейки у пруда
-	box(284, 0.8, -160, 2.5, 0.5, 8, COLORS.Trunk, Enum.Material.Wood)
-	box(310, 0.8, -134, 8, 0.5, 2.5, COLORS.Trunk, Enum.Material.Wood)
-end
-
--- === СТАРЫЙ КВАРТАЛ ===
-
-local function buildOldTown()
-	local houses = {
-		{ 40, 60 },
-		{ 90, 168 },
-		{ 190, 60 },
-		{ 240, 168 },
-		{ 290, 60 },
-		{ 300, 20 },
-	}
-	for i, h in houses do
-		local x, z = h[1], h[2]
-		local wall = COLORS.HouseWall[(i % #COLORS.HouseWall) + 1]
-		local flip = (i % 2 == 0) and 180 or 0
-
-		box(x, 3.5, z, 12, 7, 9, wall, Enum.Material.Brick)
-		local roof = part(
-			Vector3.new(13, 4, 10.5),
-			CFrame.new(x, 9, z) * CFrame.Angles(0, math.rad(flip), 0),
-			COLORS.Roof,
-			Enum.Material.Wood
-		)
-		roof.Shape = Enum.PartType.Wedge
-		-- Дверь и труба
-		local door = box(x, 1.8, z + 4.6, 2.4, 3.6, 0.4, COLORS.Roof, Enum.Material.Wood)
-		door.CanCollide = false
-		box(x + 4, 10, z - 2, 1.2, 3, 1.2, COLORS.WallDark, Enum.Material.Brick)
+	for _, bed in { { 240, -300 }, { 262, -90 }, { 330, -320 }, { 240, -200 } } do
+		disc(bed[1], 0.3, bed[2], 0.5, 6, Color3.fromRGB(90, 70, 55), Enum.Material.Ground)
+		for i = 1, 7 do
+			local a = (i / 7) * math.pi * 2
+			ball(bed[1] + math.cos(a) * 1.9, 0.9, bed[2] + math.sin(a) * 1.9, 1, FLOWERS[rng:NextInteger(1, #FLOWERS)])
+		end
 	end
+
+	bench(288, -157, 90)
+	bench(310, -133, 0)
 end
 
--- === ЖИЛОЙ КВАРТАЛ (заготовка под этап 3) ===
+-- === ЖИЛОЙ КВАРТАЛ (заготовка этапа 3) ===
 
 local function buildResidential()
-	local plateColor = Color3.fromRGB(150, 138, 110)
 	local plots = {
 		{ -320, -100 },
 		{ -260, -100 },
@@ -365,38 +888,47 @@ local function buildResidential()
 		{ -260, 100 },
 		{ -200, 100 },
 	}
-	for _, p in plots do
-		box(p[1], 0.15, p[2], 26, 0.3, 26, plateColor, Enum.Material.Ground)
+	for i, p in plots do
+		box(p[1], 0.15, p[2], 26, 0.3, 26, Color3.fromRGB(150, 138, 110), Enum.Material.Ground)
+		box(p[1], 0.55, p[2] - 13, 26, 0.5, 0.6, COLORS.StoneDark, Enum.Material.Brick)
+		box(p[1], 0.55, p[2] + 13, 26, 0.5, 0.6, COLORS.StoneDark, Enum.Material.Brick)
+		box(p[1] - 13, 0.55, p[2], 0.6, 0.5, 26, COLORS.StoneDark, Enum.Material.Brick)
+		box(p[1] + 13, 0.55, p[2], 0.6, 0.5, 26, COLORS.StoneDark, Enum.Material.Brick)
+		if i % 4 == 0 then
+			local sign = pole(p[1], 2.5, p[2] + 14.5, 5, 0.5, COLORS.Pole, Enum.Material.Metal)
+			billboard(sign, "Участок · продажа (этап 3)", 3, 220)
+		end
 	end
-	-- Указатель будущего района
-	local sign = pole(-170, 2.5, 20, 5, 0.6, COLORS.Pole, Enum.Material.Metal)
-	billboard(sign, "Жилой квартал · этап 3", 4)
 end
 
--- === ЮЖНЫЙ БЕРЕГ: КОЛЕСО ОБОЗРЕНИЯ ===
+-- === ЮЖНЫЙ БЕРЕГ ===
 
 local function buildSouthBank()
 	local cx, cy, cz = 150, 30, 300
 	local R = 26
 
-	-- Обод (24 сегмента в плоскости XY)
 	local segLen = 2 * math.pi * R / 24 + 0.6
 	for i = 0, 23 do
 		local a = i * 15
 		local px = cx + R * math.cos(math.rad(a))
 		local py = cy + R * math.sin(math.rad(a))
-		local cf = CFrame.new(px, py, cz) * CFrame.Angles(0, 0, math.rad(a + 90))
-		part(Vector3.new(segLen, 0.7, 0.7), cf, COLORS.Booth, Enum.Material.Metal)
+		part(
+			Vector3.new(segLen, 0.7, 0.7),
+			CFrame.new(px, py, cz) * CFrame.Angles(0, 0, math.rad(a + 90)),
+			COLORS.Booth,
+			Enum.Material.Metal
+		)
 	end
-	-- Спицы
 	for i = 0, 7 do
 		local a = i * 45
-		local mx = cx + (R / 2) * math.cos(math.rad(a))
-		local my = cy + (R / 2) * math.sin(math.rad(a))
-		local cf = CFrame.new(mx, my, cz) * CFrame.Angles(0, 0, math.rad(a))
-		part(Vector3.new(R - 1, 0.4, 0.4), cf, COLORS.Pole, Enum.Material.Metal)
+		part(
+			Vector3.new(R - 1, 0.4, 0.4),
+			CFrame.new(cx + (R / 2) * math.cos(math.rad(a)), cy + (R / 2) * math.sin(math.rad(a)), cz)
+				* CFrame.Angles(0, 0, math.rad(a)),
+			COLORS.Pole,
+			Enum.Material.Metal
+		)
 	end
-	-- Ступица (ось колеса вдоль Z)
 	local hub = part(
 		Vector3.new(4, 3.4, 3.4),
 		CFrame.new(cx, cy, cz) * CFrame.Angles(0, math.rad(90), 0),
@@ -404,14 +936,12 @@ local function buildSouthBank()
 		Enum.Material.Metal
 	)
 	hub.Shape = Enum.PartType.Cylinder
-	-- Опоры-ноги
 	for _, side in { -1, 1 } do
 		local legLen = math.sqrt(14 * 14 + cy * cy) + 1
-		local midX = cx + side * 7
-		local cf = CFrame.new(midX, cy / 2, cz) * CFrame.Angles(0, 0, math.rad(side * math.deg(math.atan(14 / cy))))
+		local cf = CFrame.new(cx + side * 7, cy / 2, cz)
+			* CFrame.Angles(0, 0, math.rad(side * math.deg(math.atan(14 / cy))))
 		part(Vector3.new(1, legLen, 1), cf, COLORS.Pole, Enum.Material.Metal)
 	end
-	-- Кабинки (8, статичные)
 	local cabins = {
 		Color3.fromRGB(230, 60, 60),
 		Color3.fromRGB(70, 120, 220),
@@ -422,14 +952,41 @@ local function buildSouthBank()
 	}
 	for i = 0, 7 do
 		local a = i * 45
-		local px = cx + R * math.cos(math.rad(a))
-		local py = cy + R * math.sin(math.rad(a)) - 2.5
-		local cab = box(px, py, cz, 3.4, 3.4, 3.4, cabins[(i % #cabins) + 1], Enum.Material.SmoothPlastic)
+		local cab = box(
+			cx + R * math.cos(math.rad(a)),
+			cy + R * math.sin(math.rad(a)) - 2.5,
+			cz,
+			3.4,
+			3.4,
+			3.4,
+			cabins[(i % #cabins) + 1]
+		)
 		cab.CanCollide = false
 	end
+
+	-- Перила набережной
+	for x = -340, 332, 16 do
+		if math.abs(x - cx) > 26 then
+			pole(x, 1.3, 256, 2, 0.35, COLORS.Pole, Enum.Material.Metal)
+		end
+	end
+	local rail1 = box(0, 2.2, 256, 690, 0.25, 0.25, COLORS.Pole, Enum.Material.Metal)
+	rail1.CanCollide = false
+	local rail2 = box(0, 1.1, 256, 690, 0.25, 0.25, COLORS.Pole, Enum.Material.Metal)
+	rail2.CanCollide = false
+
+	-- Киоск мороженого
+	local kx = -80
+	box(kx, 3, 290, 9, 6, 8, COLORS.White)
+	part(Vector3.new(10, 0.4, 3), CFrame.new(kx, 6.4, 286) * CFrame.Angles(math.rad(-24), 0, 0), COLORS.Booth)
+	local kw = part(Vector3.new(7, 2.6, 0.3), CFrame.new(kx, 3.4, 285.9), COLORS.Glass, Enum.Material.Glass)
+	kw.Transparency = 0.4
+	local ksign = box(kx, 6.9, 286, 7, 1.2, 0.3, COLORS.Booth)
+	surfaceText(ksign, "ICE CREAM", Enum.NormalId.Front)
+	bench(kx - 12, 296, 90)
 end
 
--- === УЛИЧНОЕ ОСВЕЩЕНИЕ ===
+-- === УЛИЧНАЯ МЕБЕЛЬ И СВЕТИЛЬНИКИ ===
 
 local function streetlight(x: number, z: number)
 	pole(x, 3.5, z, 7, 0.5, COLORS.Pole, Enum.Material.Metal)
@@ -453,14 +1010,128 @@ local function buildStreetlights()
 	streetlight(250, -220)
 end
 
+local function busStop(x: number, z: number)
+	local model = newModel("BusStop")
+	local function mpart(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?)
+		local p = part(size, cf, color, material)
+		p.Parent = model
+		return p
+	end
+	mpart(Vector3.new(0.4, 6.4, 0.4), CFrame.new(x, 3.2, z), COLORS.Pole, Enum.Material.Metal)
+	local sign = mpart(Vector3.new(2.4, 1.3, 0.2), CFrame.new(x, 6.6, z), Color3.fromRGB(40, 90, 160))
+	surfaceText(sign, "BUS", Enum.NormalId.Front)
+	mpart(Vector3.new(4.5, 0.35, 1.8), CFrame.new(x + 3, 0.95, z), COLORS.Trunk, Enum.Material.Wood)
+	mpart(Vector3.new(4.5, 1.2, 0.3), CFrame.new(x + 3, 1.7, z - 0.8), COLORS.Trunk, Enum.Material.Wood)
+end
+
+local function buildStreetProps()
+	busStop(16, -200)
+	busStop(-16, 100)
+	busStop(28, -20)
+	busStop(-28, 60)
+
+	for _, pos in { { 58, -232 }, { 92, -232 }, { 240, -70 }, { 268, -150 }, { 12, 150 } } do
+		pole(pos[1], 1.9, pos[2], 3, 1.6, Color3.fromRGB(50, 80, 55), Enum.Material.Metal)
+	end
+
+	box(55, 2, -235, 1.6, 3.2, 1.2, COLORS.Booth, Enum.Material.Metal)
+	box(55, 3.8, -235, 2, 0.6, 1.5, COLORS.Booth, Enum.Material.Metal)
+
+	for _, pos in { { 20, -166 }, { 60, -166 }, { 100, -166 }, { -12, -110 }, { 20, 26 } } do
+		box(pos[1], 0.9, pos[2], 5, 1.4, 2, COLORS.StoneDark, Enum.Material.Concrete)
+		ball(pos[1], 2.2, pos[2], 2.6, Color3.fromRGB(70, 125, 60), Enum.Material.Grass)
+		ball(pos[1] + 1.2, 1.9, pos[2], 1.8, Color3.fromRGB(85, 140, 70), Enum.Material.Grass)
+	end
+end
+
+-- === УКАЗАТЕЛИ, СВЕТОФОРЫ, ПАРКОВКИ ===
+
+local function buildStreetSigns()
+	for _, s in Config.City.StreetSigns do
+		local model = newModel("StreetSign")
+		local post = part(Vector3.new(0.3, 7, 0.3), CFrame.new(s.X, 3.5, s.Z), COLORS.Pole, Enum.Material.Metal)
+		post.Parent = model
+		local p1 = part(Vector3.new(3.6, 0.9, 0.15), CFrame.new(s.X, 6.8, s.Z), Color3.fromRGB(30, 45, 80))
+		p1.Parent = model
+		surfaceText(p1, s.A, Enum.NormalId.Front)
+		surfaceText(p1, s.A, Enum.NormalId.Back)
+		local p2 = part(Vector3.new(0.15, 0.9, 3.6), CFrame.new(s.X, 5.8, s.Z), Color3.fromRGB(30, 45, 80))
+		p2.Parent = model
+		surfaceText(p2, s.B, Enum.NormalId.Left)
+		surfaceText(p2, s.B, Enum.NormalId.Right)
+	end
+end
+
+local function buildTrafficLights()
+	for _, t in Config.City.TrafficLights do
+		local model = newModel("TrafficLight")
+		local yaw = math.rad(t.Face)
+		local base = CFrame.new(t.X, 0, t.Z) * CFrame.Angles(0, yaw, 0)
+
+		local post = part(Vector3.new(0.5, 8, 0.5), base * CFrame.new(0, 4, 0), COLORS.Pole, Enum.Material.Metal)
+		post.Parent = model
+		local head = part(Vector3.new(1.4, 3.6, 1), base * CFrame.new(0, 9, 0), COLORS.Dark, Enum.Material.Metal)
+		head.Parent = model
+
+		local function bulb(offsetY: number, color: Color3): Part
+			local b =
+				part(Vector3.new(0.8, 0.8, 0.4), base * CFrame.new(0, 9 + offsetY, -0.6), color, Enum.Material.Neon)
+			b.Parent = model
+			b.CanCollide = false
+			return b
+		end
+		table.insert(trafficLights, {
+			red = bulb(1.2, Color3.fromRGB(200, 60, 60)),
+			yellow = bulb(0, Color3.fromRGB(230, 200, 70)),
+			green = bulb(-1.2, Color3.fromRGB(90, 200, 100)),
+			phase = (t.Face == 0) and 0 or 5,
+		})
+	end
+end
+
+local function parkedCar(x: number, z: number, yawDeg: number)
+	local model = newModel("ParkedCar")
+	local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yawDeg), 0)
+	local color = CAR_COLORS[rng:NextInteger(1, #CAR_COLORS)]
+
+	local function mpart(size: Vector3, offset: CFrame, material: Enum.Material?): Part
+		local p = part(size, cf:ToWorldSpace(offset), color, material)
+		p.Parent = model
+		return p
+	end
+
+	mpart(Vector3.new(8, 2.2, 15), CFrame.new(0, 1.8, 0))
+	mpart(Vector3.new(6.8, 1.8, 7), CFrame.new(0, 3.6, -0.5), Enum.Material.Glass).Transparency = 0.35
+	for _, w in { { -4, -5 }, { 4, -5 }, { -4, 5 }, { 4, 5 } } do
+		local wc = cf:ToWorldSpace(CFrame.new(w[1], 1.1, w[2]) * CFrame.Angles(0, 0, math.rad(90)))
+		local wheel = part(Vector3.new(0.7, 2, 2), wc, Color3.fromRGB(28, 28, 30))
+		wheel.Parent = model
+		wheel.CanCollide = false
+	end
+	local hl = part(
+		Vector3.new(1.2, 0.5, 0.3),
+		cf * CFrame.new(-2.6, 2, -7.6),
+		Color3.fromRGB(255, 245, 210),
+		Enum.Material.Neon
+	)
+	hl.Parent = model
+	local hr = hl:Clone()
+	hr.CFrame = cf * CFrame.new(2.6, 2, -7.6)
+	hr.Parent = model
+end
+
+local function buildParkedCars()
+	for _, car in Config.City.ParkedCars do
+		parkedCar(car.X, car.Z, car.Face)
+	end
+end
+
 -- === СПАВН ===
 
 local function buildSpawn()
-	local C = Config.City
-
 	local spawnLoc = Instance.new("SpawnLocation")
 	spawnLoc.Size = Vector3.new(12, 1, 12)
-	spawnLoc.CFrame = CFrame.new(C.Spawn)
+	spawnLoc.CFrame = CFrame.new(Config.City.Spawn)
 	spawnLoc.Anchored = true
 	spawnLoc.Neutral = true
 	spawnLoc.Duration = 0
@@ -469,147 +1140,7 @@ local function buildSpawn()
 	spawnLoc.Parent = cityModel
 end
 
--- === ЖИВОЙ ГОРОД: тротуары, зебры, уличные предметы ===
-
-local SIDEWALK_COLOR = Color3.fromRGB(168, 164, 156)
-
--- Отрезки [lo, hi] между «запрещёнными» полосами вокруг координат breaks (±pad)
-local function freeSegments(breaks: { number }, lo: number, hi: number, pad: number): { { number } }
-	local segs: { { number } } = {}
-	local cursor = lo
-	for _, b in breaks do
-		local b0, b1 = b - pad, b + pad
-		if b0 > cursor then
-			table.insert(segs, { cursor, math.min(b0, hi) })
-		end
-		cursor = math.max(cursor, b1)
-	end
-	if cursor < hi then
-		table.insert(segs, { cursor, hi })
-	end
-	return segs
-end
-
-local function buildSidewalks()
-	local C = Config.City
-	local half = C.MapSize / 2
-	local off = C.RoadWidth / 2 + 3 -- 15: тротуар примыкает к дороге
-
-	-- Вертикальные дороги: тротуары по обе стороны, разрывы на горизонтальных дорогах и реке
-	for _, x in C.VerticalRoadsX do
-		local breaks = table.clone(C.HorizontalRoadsZ)
-		if x == C.BridgeX then
-			table.insert(breaks, (C.River.Near + C.River.Far) / 2) -- река: разрыв с запасом pad
-			local segsNorth = freeSegments(C.HorizontalRoadsZ, -half, C.River.Near - 6, 15)
-			local segsSouth = freeSegments({}, C.River.Far + 6, half, 15)
-			for _, side in { -1, 1 } do
-				for _, s in segsNorth do
-					box(
-						x + side * off,
-						0.1,
-						(s[1] + s[2]) / 2,
-						6,
-						0.6,
-						s[2] - s[1],
-						SIDEWALK_COLOR,
-						Enum.Material.Concrete
-					)
-				end
-				for _, s in segsSouth do
-					box(
-						x + side * off,
-						0.1,
-						(s[1] + s[2]) / 2,
-						6,
-						0.6,
-						s[2] - s[1],
-						SIDEWALK_COLOR,
-						Enum.Material.Concrete
-					)
-				end
-			end
-		else
-			local segs = freeSegments(breaks, -half, C.River.Near - 6, 15)
-			for _, side in { -1, 1 } do
-				for _, s in segs do
-					box(
-						x + side * off,
-						0.1,
-						(s[1] + s[2]) / 2,
-						6,
-						0.6,
-						s[2] - s[1],
-						SIDEWALK_COLOR,
-						Enum.Material.Concrete
-					)
-				end
-			end
-		end
-	end
-
-	-- Горизонтальные дороги: тротуары по обе стороны, разрывы на вертикальных дорогах
-	for _, z in C.HorizontalRoadsZ do
-		local segs = freeSegments(C.VerticalRoadsX, -half, half, 15)
-		for _, side in { -1, 1 } do
-			for _, s in segs do
-				box(
-					(s[1] + s[2]) / 2,
-					0.16,
-					z + side * off,
-					s[2] - s[1],
-					0.6,
-					6,
-					SIDEWALK_COLOR,
-					Enum.Material.Concrete
-				)
-			end
-		end
-	end
-end
-
-local function buildCrosswalks()
-	local C = Config.City
-	-- Зебры чуть севернее каждого перекрёстка (по вертикальной дороге)
-	for _, vx in C.VerticalRoadsX do
-		for _, hz in C.HorizontalRoadsZ do
-			for _, dx in { -8, -4, 0, 4, 8 } do
-				local p = part(
-					Vector3.new(1.4, 0.06, 8),
-					CFrame.new(vx + dx, 0.28, hz - 20),
-					COLORS.Line,
-					Enum.Material.SmoothPlastic
-				)
-				p.CanCollide = false
-			end
-		end
-	end
-end
-
-local function busStop(x: number, z: number)
-	pole(x, 3.4, z, 6, 0.4, COLORS.Pole, Enum.Material.Metal)
-	local sign = box(x, 6.2, z, 2.2, 1.2, 0.2, Color3.fromRGB(40, 90, 160), Enum.Material.SmoothPlastic)
-	billboard(sign, "BUS", 1)
-	box(x + 3, 0.9, z, 6, 0.4, 2, COLORS.Trunk, Enum.Material.Wood)
-end
-
-local function buildStreetProps()
-	-- Остановки вдоль главной дороги и дороги z=0
-	busStop(16, -200)
-	busStop(-16, 100)
-	busStop(28, -20)
-	busStop(-28, 60)
-
-	-- Урны
-	for _, pos in { { 58, -232 }, { 92, -232 }, { 240, -70 }, { 268, -150 }, { 12, 150 } } do
-		pole(pos[1], 1.9, pos[2], 3, 1.6, Color3.fromRGB(50, 80, 55), Enum.Material.Metal)
-	end
-
-	-- Почтовый ящик на площади
-	box(55, 2, -235, 1.6, 3.2, 1.2, COLORS.Booth, Enum.Material.Metal)
-	box(55, 3.8, -235, 2, 0.6, 1.5, COLORS.Booth, Enum.Material.Metal)
-end
-
--- === ОСВЕЩЕНИЕ СЦЕНЫ ===
+-- === ОСВЕЩЕНИЕ ===
 
 local function setupLighting()
 	local Lighting = game:GetService("Lighting")
@@ -631,6 +1162,36 @@ local function setupLighting()
 	atmosphere.Parent = Lighting
 end
 
+-- === АНИМАЦИИ ГОРОДА ===
+
+local TRAFFIC_CYCLE = 10
+
+local function startCityAnimations()
+	RunService.Heartbeat:Connect(function()
+		local t = os.clock()
+
+		for _, tl in trafficLights do
+			local c = (t + tl.phase) % TRAFFIC_CYCLE
+			local isGreen = c < 5
+			local isYellow = c >= 5 and c < 6.2
+			local isRed = c >= 6.2
+			tl.green.Color = isGreen and Color3.fromRGB(90, 220, 110) or Color3.fromRGB(30, 60, 35)
+			tl.yellow.Color = isYellow and Color3.fromRGB(250, 220, 90) or Color3.fromRGB(70, 62, 30)
+			tl.red.Color = isRed and Color3.fromRGB(240, 70, 70) or Color3.fromRGB(70, 30, 30)
+		end
+
+		for _, b in beacons do
+			local on = math.floor((t + b.phase) / 0.7) % 2 == 0
+			b.globe.Transparency = on and 0 or 0.7
+		end
+
+		for _, hand in clockHands do
+			local angle = (t * hand.speed) % (2 * math.pi)
+			hand.part.CFrame = hand.base * CFrame.Angles(0, 0, angle) * CFrame.new(0, hand.len / 2, 0)
+		end
+	end)
+end
+
 -- === СБОРКА ===
 
 function City.Build()
@@ -647,6 +1208,7 @@ function City.Build()
 	buildSidewalks()
 	buildCrosswalks()
 	buildBusiness()
+	buildShops()
 	buildCenter()
 	buildPark()
 	buildOldTown()
@@ -654,8 +1216,13 @@ function City.Build()
 	buildSouthBank()
 	buildStreetlights()
 	buildStreetProps()
+	buildStreetSigns()
+	buildTrafficLights()
+	buildParkedCars()
 	buildSpawn()
 	setupLighting()
+
+	startCityAnimations()
 
 	cityModel.Parent = workspace
 	return cityModel
