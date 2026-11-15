@@ -1,0 +1,292 @@
+-- Таксопарк: здание с интерьером и стойкой регистрации, парковка кэбов,
+-- найм через ProximityPrompt, катсцена (клиент) и телепорт в кэб.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Cab = require(script.Parent:WaitForChild("Cab"))
+local NPC = require(script.Parent:WaitForChild("NPC"))
+
+local TaxiDepot = {}
+
+local depotModel
+local hiredRemote
+local parkedCabs: { Model } = {}
+local inCutscene: { [Player]: boolean } = {}
+local deskTopPart: Part? = nil
+
+local WALL = Color3.fromRGB(196, 178, 150)
+local WALL_DARK = Color3.fromRGB(150, 132, 108)
+local FLOOR = Color3.fromRGB(120, 116, 110)
+
+local function part(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = depotModel
+	return p
+end
+
+local function box(
+	x: number,
+	y: number,
+	z: number,
+	sx: number,
+	sy: number,
+	sz: number,
+	color: Color3,
+	material: Enum.Material?
+)
+	return part(Vector3.new(sx, sy, sz), CFrame.new(x, y, z), color, material)
+end
+
+local function pole(
+	x: number,
+	y: number,
+	z: number,
+	height: number,
+	diameter: number,
+	color: Color3,
+	material: Enum.Material?
+)
+	local cf = CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.rad(90))
+	return part(Vector3.new(height, diameter, diameter), cf, color, material)
+end
+
+local function billboard(parent: Part, text: string, offsetY: number)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.new(0, 300, 0, 70)
+	gui.StudsOffset = Vector3.new(0, offsetY, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 250
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.TextStrokeTransparency = 0.4
+	label.Parent = gui
+	gui.Parent = parent
+end
+
+local function buildBuilding()
+	local D = Config.Depot
+	local cx, cz = D.BuildingCenter.X, D.BuildingCenter.Z
+	local w, h, d = D.BuildingSize.X, D.BuildingSize.Y, D.BuildingSize.Z
+	local floorTop = 0.4
+
+	-- Пол и крыша
+	box(cx, floorTop - 0.2, cz, w, 0.4, d, FLOOR, Enum.Material.Concrete)
+	box(cx, floorTop + h + 0.5, cz, w + 1, 1, d + 1, WALL_DARK, Enum.Material.Concrete)
+
+	-- Северная стена (глухая, с окном)
+	box(cx, floorTop + h / 2, cz - d / 2, w, h, 1, WALL, Enum.Material.Brick)
+	local backWin = box(
+		cx,
+		floorTop + h * 0.62,
+		cz - d / 2 - 0.1,
+		w * 0.6,
+		h * 0.3,
+		0.3,
+		Color3.fromRGB(90, 110, 130),
+		Enum.Material.Glass
+	)
+	backWin.Transparency = 0.5
+
+	-- Боковые стены
+	box(cx - w / 2, floorTop + h / 2, cz, 1, h, d, WALL, Enum.Material.Brick)
+	box(cx + w / 2, floorTop + h / 2, cz, 1, h, d, WALL, Enum.Material.Brick)
+
+	-- Южная стена с входом (дверной проём по центру)
+	local side = (w - D.DoorGap) / 2
+	box(cx - (D.DoorGap / 2 + side / 2), floorTop + h / 2, cz + d / 2, side, h, 1, WALL, Enum.Material.Brick)
+	box(cx + (D.DoorGap / 2 + side / 2), floorTop + h / 2, cz + d / 2, side, h, 1, WALL, Enum.Material.Brick)
+	box(cx, floorTop + h - 1.4, cz + d / 2, D.DoorGap, 2.8, 1, WALL, Enum.Material.Brick)
+	-- окна по бокам двери
+	for _, sideX in { cx - side / 2 - 2, cx + side / 2 + 2 } do
+		local win = box(
+			sideX,
+			floorTop + h * 0.55,
+			cz + d / 2 + 0.1,
+			4,
+			3,
+			0.3,
+			Color3.fromRGB(90, 110, 130),
+			Enum.Material.Glass
+		)
+		win.Transparency = 0.5
+	end
+
+	-- Вывеска над входом
+	local sign = box(
+		cx,
+		floorTop + h + 1.6,
+		cz + d / 2 + 0.6,
+		10,
+		1.8,
+		0.4,
+		Color3.fromRGB(24, 24, 26),
+		Enum.Material.SmoothPlastic
+	)
+	billboard(sign, "TAXI DEPOT", 0.8)
+
+	-- Интерьер: свет
+	for _, lx in { cx - 10, cx + 10 } do
+		local lamp = box(lx, floorTop + h - 1, cz, 3, 0.4, 1.2, Color3.fromRGB(255, 240, 200), Enum.Material.Neon)
+		local light = Instance.new("PointLight")
+		light.Range = 26
+		light.Brightness = 1.4
+		light.Color = Color3.fromRGB(255, 245, 220)
+		light.Parent = lamp
+	end
+
+	-- Стойка регистрации
+	local dx, dz = D.Desk.X, D.Desk.Z
+	box(dx, floorTop + 1.7, dz, 9, 3.4, 2, Color3.fromRGB(96, 74, 52), Enum.Material.Wood)
+	deskTopPart = box(dx, floorTop + 3.5, dz, 9.8, 0.3, 2.8, Color3.fromRGB(60, 46, 34), Enum.Material.Wood)
+	-- компьютер на стойке
+	box(dx + 2.6, floorTop + 4.3, dz, 2.2, 1.4, 0.3, Color3.fromRGB(30, 30, 34), Enum.Material.SmoothPlastic)
+	-- табличка стойки
+	local deskSign =
+		box(dx, floorTop + 4.1, dz + 1.45, 4, 0.9, 0.15, Color3.fromRGB(24, 24, 26), Enum.Material.SmoothPlastic)
+	billboard(deskSign, "РЕГИСТРАЦИЯ", 0)
+
+	-- Стулья для ожидающих
+	for _, offset in { { -8, 6 }, { -5, 6 }, { 8, 6 } } do
+		local bx, bz = cx + offset[1], cz + offset[2]
+		box(bx, floorTop + 1.1, bz, 3, 0.4, 3, Color3.fromRGB(70, 70, 78), Enum.Material.Fabric)
+		box(bx, floorTop + 2.2, bz + 1.2, 3, 2.4, 0.5, Color3.fromRGB(70, 70, 78), Enum.Material.Fabric)
+	end
+
+	-- Растение у стены
+	pole(cx - 13, floorTop + 1.4, cz - 8, 2.8, 2, Color3.fromRGB(150, 120, 80), Enum.Material.Concrete)
+	local leafBall = part(
+		Vector3.new(3, 3, 3),
+		CFrame.new(cx - 13, floorTop + 4.2, cz - 8),
+		Color3.fromRGB(70, 130, 60),
+		Enum.Material.Grass
+	)
+	leafBall.Shape = Enum.PartType.Ball
+
+	-- Администратор за стойкой (статичный NPC)
+	local clerkRig = NPC.makeRig(CFrame.new(D.Clerk.X, floorTop, D.Clerk.Z) * CFrame.Angles(0, math.pi, 0))
+	clerkRig.model.Name = "Clerk"
+	-- фиксируем позу один раз (модуль NPC его не анимирует)
+	local base = clerkRig.origin * CFrame.Angles(0, 0, 0)
+	clerkRig.torso.CFrame = base * CFrame.new(0, 3.1, 0)
+	clerkRig.head.CFrame = base * CFrame.new(0, 5, 0)
+	clerkRig.hair.CFrame = base * CFrame.new(0, 5.72, 0)
+	clerkRig.legL.CFrame = base * CFrame.new(-0.52, 2.1, 0) * CFrame.new(0, -1, 0)
+	clerkRig.legR.CFrame = base * CFrame.new(0.52, 2.1, 0) * CFrame.new(0, -1, 0)
+	clerkRig.armL.CFrame = base * CFrame.new(-1.36, 4, 0) * CFrame.Angles(math.rad(-50), 0, 0) * CFrame.new(0, -0.95, 0)
+	clerkRig.armR.CFrame = base * CFrame.new(1.36, 4, 0) * CFrame.Angles(math.rad(-50), 0, 0) * CFrame.new(0, -0.95, 0)
+end
+
+local function buildParking()
+	local P = Config.Depot.Parking
+	local asphalt = Color3.fromRGB(52, 52, 56)
+
+	box(P.Center.X, 0.15, P.Center.Z, P.Size.X, 0.3, P.Size.Y, asphalt, Enum.Material.Asphalt)
+
+	-- Разметка мест
+	for _, spotX in P.SpotX do
+		for _, lineOffset in { -7.5, 7.5 } do
+			local line = box(
+				spotX + lineOffset,
+				0.32,
+				P.SpotZ,
+				0.4,
+				0.06,
+				18,
+				Color3.fromRGB(235, 235, 225),
+				Enum.Material.SmoothPlastic
+			)
+			line.CanCollide = false
+		end
+	end
+
+	-- Кэбы на местах (лицом к югу, носом к выезду)
+	for _, spotX in P.SpotX do
+		local cab = Cab.build(CFrame.new(spotX, 0.32, P.SpotZ))
+		table.insert(parkedCabs, cab)
+	end
+end
+
+local function hirePlayer(player: Player)
+	if inCutscene[player] then
+		return
+	end
+
+	-- первый кэб со свободным сиденьем
+	local cab, seat
+	for _, c in parkedCabs do
+		local s = Cab.getSeat(c)
+		if s and not s.Occupant then
+			cab, seat = c, s
+			break
+		end
+	end
+	if not cab or not seat then
+		return
+	end
+
+	inCutscene[player] = true
+	hiredRemote:FireClient(player)
+
+	-- Страховка: даже если клиент не отвечает, телепортируем по таймеру
+	task.delay(Config.Cutscene.Duration, function()
+		inCutscene[player] = nil
+		local character = player.Character
+		if not character then
+			return
+		end
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local hrp = character:FindFirstChild("HumanoidRootPart")
+		if not humanoid or humanoid.Health <= 0 or not hrp then
+			return
+		end
+		if seat.Occupant and seat.Occupant.Parent ~= character then
+			return -- место занято другим игроком
+		end
+		character:PivotTo(seat.CFrame * CFrame.new(0, 3, 0))
+		humanoid.Sit = true
+		seat:Sit(humanoid)
+	end)
+end
+
+function TaxiDepot.Start()
+	if depotModel then
+		return
+	end
+
+	depotModel = Instance.new("Model")
+	depotModel.Name = "TaxiDepot"
+	depotModel.Parent = workspace
+
+	hiredRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Hired")
+
+	buildBuilding()
+	buildParking()
+
+	-- Стойка: точка найма
+	local deskPrompt = Instance.new("ProximityPrompt")
+	deskPrompt.ActionText = "Устроиться на работу"
+	deskPrompt.ObjectText = "Стойка регистрации"
+	deskPrompt.HoldDuration = 0.4
+	deskPrompt.MaxActivationDistance = 9
+	deskPrompt.RequiresLineOfSight = false
+	deskPrompt.Parent = deskTopPart
+
+	deskPrompt.Triggered:Connect(function(player)
+		hirePlayer(player)
+	end)
+end
+
+return TaxiDepot

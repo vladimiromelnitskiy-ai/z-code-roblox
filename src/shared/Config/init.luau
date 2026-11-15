@@ -5,7 +5,7 @@ local Config = {}
 
 Config.Game = {
 	Name = "London Cabs",
-	Version = "0.1.0",
+	Version = "0.2.0",
 }
 
 Config.City = {
@@ -32,7 +32,70 @@ Config.City = {
 	},
 
 	Spawn = Vector3.new(20, 1, -318),
-	TaxiHQ = Vector3.new(44, 0, -306), -- площадка стоянки кэбов (логика — этап 2)
+}
+
+Config.Depot = {
+	BuildingCenter = Vector3.new(44, 0, -306), -- здание таксопарка
+	BuildingSize = Vector3.new(36, 10, 24), -- ширина × высота стен × глубина
+	DoorGap = 10, -- ширина входа (южная стена)
+
+	Desk = Vector3.new(44, 0, -310), -- стойка регистрации
+	Clerk = Vector3.new(44, 0, -313.5), -- администратор за стойкой
+
+	Parking = {
+		Center = Vector3.new(94, 0, -306),
+		Size = Vector3.new(62, 26),
+		SpotX = { 72, 87, 102, 117 }, -- места парковки кэбов, z = -306
+		SpotZ = -306,
+	},
+}
+
+Config.Cab = {
+	MaxSpeed = 45,
+	Torque = 20000,
+	TurnSpeed = 30,
+}
+
+Config.NPC = {
+	WalkSpeed = { 6, 8 }, -- диапазон скорости пешеходов
+
+	-- Маршруты-петли (точки на тротуарах, Y игнорируется)
+	Loops = {
+		{ Vector3.new(15, 0, -125), Vector3.new(125, 0, -125), Vector3.new(125, 0, -15), Vector3.new(15, 0, -15) },
+		{ Vector3.new(-125, 0, -125), Vector3.new(-15, 0, -125), Vector3.new(-15, 0, -15), Vector3.new(-125, 0, -15) },
+		{ Vector3.new(155, 0, 80), Vector3.new(335, 0, 80), Vector3.new(335, 0, 125), Vector3.new(155, 0, 125) },
+	},
+	-- Туда-обратно
+	PingPong = {
+		{ Vector3.new(15, 0, 20), Vector3.new(15, 0, 175) },
+		{ Vector3.new(-15, 0, 20), Vector3.new(-15, 0, 175) },
+	},
+
+	PerLoop = 4, -- пешеходов на каждую петлю
+	PerPingPong = 3,
+
+	IdleSpots = { -- зеваки на площади
+		Vector3.new(60, 0, -240),
+		Vector3.new(90, 0, -240),
+		Vector3.new(58, 0, -228),
+		Vector3.new(92, 0, -228),
+		Vector3.new(75, 0, -262),
+		Vector3.new(75, 0, -222),
+	},
+}
+
+Config.Buses = {
+	Speed = 20,
+	Routes = {
+		{ Axis = "Z", Offset = -4, From = -320, To = 170 }, -- главная дорога, северная полоса
+		{ Axis = "Z", Offset = 4, From = 320, To = -170 },
+		{ Axis = "X", Offset = 4, From = -320, To = 320 }, -- дорога z=0
+	},
+}
+
+Config.Cutscene = {
+	Duration = 4.5, -- секунды катсцены найма
+	Message = "ВЫ ПРИНЯТЫ! 🚕\nВаш кэб ждёт на стоянке",
 }
 
 Config.Economy = {

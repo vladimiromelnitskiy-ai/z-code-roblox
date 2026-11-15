@@ -453,9 +453,9 @@ local function buildStreetlights()
 	streetlight(250, -220)
 end
 
--- === СПАВН И СТОЯНКА ТАКСИ ===
+-- === СПАВН ===
 
-local function buildSpawnAndTaxiHQ()
+local function buildSpawn()
 	local C = Config.City
 
 	local spawnLoc = Instance.new("SpawnLocation")
@@ -467,12 +467,146 @@ local function buildSpawnAndTaxiHQ()
 	spawnLoc.Color = COLORS.Concrete
 	spawnLoc.Material = Enum.Material.Concrete
 	spawnLoc.Parent = cityModel
+end
 
-	-- Площадка стоянки кэбов (логика — этап 2)
-	local hq = box(C.TaxiHQ.X, 0.3, C.TaxiHQ.Z, 40, 0.3, 26, COLORS.Asphalt, Enum.Material.Asphalt)
-	box(C.TaxiHQ.X - 21, 1, C.TaxiHQ.Z, 1, 2, 26, COLORS.Booth, Enum.Material.Concrete)
-	local sign = pole(C.TaxiHQ.X, 3, C.TaxiHQ.Z + 15, 6, 0.6, COLORS.Pole, Enum.Material.Metal)
-	billboard(sign, "TAXI HQ · стоянка кэбов (этап 2)", 4)
+-- === ЖИВОЙ ГОРОД: тротуары, зебры, уличные предметы ===
+
+local SIDEWALK_COLOR = Color3.fromRGB(168, 164, 156)
+
+-- Отрезки [lo, hi] между «запрещёнными» полосами вокруг координат breaks (±pad)
+local function freeSegments(breaks: { number }, lo: number, hi: number, pad: number): { { number } }
+	local segs: { { number } } = {}
+	local cursor = lo
+	for _, b in breaks do
+		local b0, b1 = b - pad, b + pad
+		if b0 > cursor then
+			table.insert(segs, { cursor, math.min(b0, hi) })
+		end
+		cursor = math.max(cursor, b1)
+	end
+	if cursor < hi then
+		table.insert(segs, { cursor, hi })
+	end
+	return segs
+end
+
+local function buildSidewalks()
+	local C = Config.City
+	local half = C.MapSize / 2
+	local off = C.RoadWidth / 2 + 3 -- 15: тротуар примыкает к дороге
+
+	-- Вертикальные дороги: тротуары по обе стороны, разрывы на горизонтальных дорогах и реке
+	for _, x in C.VerticalRoadsX do
+		local breaks = table.clone(C.HorizontalRoadsZ)
+		if x == C.BridgeX then
+			table.insert(breaks, (C.River.Near + C.River.Far) / 2) -- река: разрыв с запасом pad
+			local segsNorth = freeSegments(C.HorizontalRoadsZ, -half, C.River.Near - 6, 15)
+			local segsSouth = freeSegments({}, C.River.Far + 6, half, 15)
+			for _, side in { -1, 1 } do
+				for _, s in segsNorth do
+					box(
+						x + side * off,
+						0.1,
+						(s[1] + s[2]) / 2,
+						6,
+						0.6,
+						s[2] - s[1],
+						SIDEWALK_COLOR,
+						Enum.Material.Concrete
+					)
+				end
+				for _, s in segsSouth do
+					box(
+						x + side * off,
+						0.1,
+						(s[1] + s[2]) / 2,
+						6,
+						0.6,
+						s[2] - s[1],
+						SIDEWALK_COLOR,
+						Enum.Material.Concrete
+					)
+				end
+			end
+		else
+			local segs = freeSegments(breaks, -half, C.River.Near - 6, 15)
+			for _, side in { -1, 1 } do
+				for _, s in segs do
+					box(
+						x + side * off,
+						0.1,
+						(s[1] + s[2]) / 2,
+						6,
+						0.6,
+						s[2] - s[1],
+						SIDEWALK_COLOR,
+						Enum.Material.Concrete
+					)
+				end
+			end
+		end
+	end
+
+	-- Горизонтальные дороги: тротуары по обе стороны, разрывы на вертикальных дорогах
+	for _, z in C.HorizontalRoadsZ do
+		local segs = freeSegments(C.VerticalRoadsX, -half, half, 15)
+		for _, side in { -1, 1 } do
+			for _, s in segs do
+				box(
+					(s[1] + s[2]) / 2,
+					0.16,
+					z + side * off,
+					s[2] - s[1],
+					0.6,
+					6,
+					SIDEWALK_COLOR,
+					Enum.Material.Concrete
+				)
+			end
+		end
+	end
+end
+
+local function buildCrosswalks()
+	local C = Config.City
+	-- Зебры чуть севернее каждого перекрёстка (по вертикальной дороге)
+	for _, vx in C.VerticalRoadsX do
+		for _, hz in C.HorizontalRoadsZ do
+			for _, dx in { -8, -4, 0, 4, 8 } do
+				local p = part(
+					Vector3.new(1.4, 0.06, 8),
+					CFrame.new(vx + dx, 0.28, hz - 20),
+					COLORS.Line,
+					Enum.Material.SmoothPlastic
+				)
+				p.CanCollide = false
+			end
+		end
+	end
+end
+
+local function busStop(x: number, z: number)
+	pole(x, 3.4, z, 6, 0.4, COLORS.Pole, Enum.Material.Metal)
+	local sign = box(x, 6.2, z, 2.2, 1.2, 0.2, Color3.fromRGB(40, 90, 160), Enum.Material.SmoothPlastic)
+	billboard(sign, "BUS", 1)
+	box(x + 3, 0.9, z, 6, 0.4, 2, COLORS.Trunk, Enum.Material.Wood)
+end
+
+local function buildStreetProps()
+	-- Остановки вдоль главной дороги и дороги z=0
+	busStop(16, -200)
+	busStop(-16, 100)
+	busStop(28, -20)
+	busStop(-28, 60)
+
+	-- Урны
+	for _, pos in { { 58, -232 }, { 92, -232 }, { 240, -70 }, { 268, -150 }, { 12, 150 } } do
+		pole(pos[1], 1.9, pos[2], 3, 1.6, Color3.fromRGB(50, 80, 55), Enum.Material.Metal)
+	end
+
+	-- Почтовый ящик на площади
+	box(55, 2, -235, 1.6, 3.2, 1.2, COLORS.Booth, Enum.Material.Metal)
+	box(55, 3.8, -235, 2, 0.6, 1.5, COLORS.Booth, Enum.Material.Metal)
 end
 
 -- === ОСВЕЩЕНИЕ СЦЕНЫ ===
@@ -510,6 +644,8 @@ function City.Build()
 	buildGround()
 	buildRoads()
 	buildBridge()
+	buildSidewalks()
+	buildCrosswalks()
 	buildBusiness()
 	buildCenter()
 	buildPark()
@@ -517,7 +653,8 @@ function City.Build()
 	buildResidential()
 	buildSouthBank()
 	buildStreetlights()
-	buildSpawnAndTaxiHQ()
+	buildStreetProps()
+	buildSpawn()
 	setupLighting()
 
 	cityModel.Parent = workspace
