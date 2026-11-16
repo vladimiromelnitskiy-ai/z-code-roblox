@@ -231,9 +231,12 @@ local function toast(text: string)
 	end)
 end
 
--- Меню найма в таксопарке
+-- Меню найма и катсцена в таксопарке
 local DepotMenu = require(script:WaitForChild("DepotMenu"))
 DepotMenu.start()
+
+local HireCutscene = require(script:WaitForChild("HireCutscene"))
+HireCutscene.start()
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes", 20)
 if remotes then

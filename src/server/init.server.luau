@@ -25,6 +25,14 @@ local hireChoice = Instance.new("RemoteEvent")
 hireChoice.Name = "HireChoice"
 hireChoice.Parent = remotes
 
+local cutsceneStart = Instance.new("RemoteEvent")
+cutsceneStart.Name = "CutsceneStart"
+cutsceneStart.Parent = remotes
+
+local cutsceneDone = Instance.new("RemoteEvent")
+cutsceneDone.Name = "CutsceneDone"
+cutsceneDone.Parent = remotes
+
 local City = require(script:WaitForChild("City"))
 local NPC = require(script:WaitForChild("NPC"))
 local TaxiDepot = require(script:WaitForChild("TaxiDepot"))
@@ -153,6 +161,36 @@ do
 			walkLabel.Text = "NPC ходят: стат. ошибка"
 			walkLabel.TextColor3 = Color3.fromRGB(255, 120, 120)
 		end
+	end)
+
+	-- Дублируем статус в игровой чат
+	task.delay(14, function()
+		local TextChatService = game:GetService("TextChatService")
+		local channels = TextChatService:FindFirstChild("TextChannels")
+		local channel = channels and channels:FindFirstChild("RBXGeneral")
+		if not channel then
+			return
+		end
+		local okStats, moving, total = pcall(NPC.WalkingStats)
+		local london = workspace:FindFirstChild("London")
+		local parts = 0
+		if london then
+			for _, inst in london:GetDescendants() do
+				if inst:IsA("BasePart") then
+					parts += 1
+				end
+			end
+		end
+		local errText = NPC.LastError and (" | R15 сбой: " .. NPC.LastError:sub(1, 60)) or ""
+		local msg = ("СИСТЕМА: город %d деталей | NPC ходят %s/%s%s"):format(
+			parts,
+			tostring(okStats and moving or "?"),
+			tostring(okStats and total or "?"),
+			errText
+		)
+		pcall(function()
+			channel:DisplaySystemMessage(msg)
+		end)
 	end)
 
 	gui.Parent = board

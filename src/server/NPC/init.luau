@@ -109,13 +109,9 @@ local function buildR6(skin: Color3, shirt: Color3, pants: Color3): Model
 	ll.CFrame = torso.CFrame * CFrame.new(-0.5, -2, 0)
 	rl.CFrame = torso.CFrame * CFrame.new(0.5, -2, 0)
 
-	motor(
-		"RootJoint",
-		hrp,
-		torso,
-		CFrame.new(0, 0, 0) * CFrame.Angles(-math.pi / 2, 0, math.pi),
-		CFrame.new(0, 0, 0) * CFrame.Angles(-math.pi / 2, 0, math.pi)
-	)
+	-- Классическая матрица RootJoint R6 (как у настоящих персонажей)
+	local rootJointCF = CFrame.new(0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0)
+	motor("RootJoint", hrp, torso, rootJointCF, rootJointCF)
 	motor("Neck", torso, head, CFrame.new(0, 1, 0), CFrame.new(0, -0.5, 0))
 	motor("Left Shoulder", torso, la, CFrame.new(-1, 0.5, 0), CFrame.new(0.5, 0.5, 0))
 	motor("Right Shoulder", torso, ra, CFrame.new(1, 0.5, 0), CFrame.new(-0.5, 0.5, 0))
@@ -672,6 +668,15 @@ function NPC.Start()
 		table.insert(dogs, makeDog(rig))
 	end
 
+	-- Стоящие следят головой за ближайшим игроком
+	local watchers: { { rig: Model, neck: Motor6D } } = {}
+	local function watch(rig: Model)
+		local n = rig:FindFirstChild("Neck", true)
+		if n and n:IsA("Motor6D") then
+			table.insert(watchers, { rig = rig, neck = n })
+		end
+	end
+
 	-- Сидящие на лавках
 	for _, s in Config.NPC.Sitters do
 		local pos, yawDeg = s[1], s[2]
@@ -698,6 +703,8 @@ function NPC.Start()
 		playIdle(humA)
 		playIdle(humB)
 		attachProp(rigA, "bag")
+		watch(rigA)
+		watch(rigB)
 	end
 
 	-- Очередь на остановках
@@ -708,6 +715,7 @@ function NPC.Start()
 		if rng:NextInteger(0, 1) == 0 then
 			attachProp(rig, "briefcase")
 		end
+		watch(rig)
 	end
 
 	-- Автобусы
@@ -751,6 +759,38 @@ function NPC.Start()
 			end
 			if anim.hips[2] then
 				anim.hips[2].DesiredAngle = swing
+			end
+		end
+		local playerRoots: { Vector3 } = {}
+		for _, pl in Players:GetPlayers() do
+			local ch = pl.Character
+			local rt = ch and ch:FindFirstChild("HumanoidRootPart")
+			if rt and rt:IsA("BasePart") then
+				table.insert(playerRoots, rt.Position)
+			end
+		end
+		for _, w in watchers do
+			local root = w.rig:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				local best: Vector3? = nil
+				local bestDist = 9
+				for _, pp in playerRoots do
+					local d = (pp - root.Position).Magnitude
+					if d < bestDist then
+						bestDist = d
+						best = pp
+					end
+				end
+				if best then
+					local delta = best - root.Position
+					local flat = Vector3.new(delta.X, 0, delta.Z)
+					if flat.Magnitude > 1 then
+						local pitch = math.atan2(delta.Y - 1.5, flat.Magnitude)
+						w.neck.DesiredAngle = math.clamp(-pitch, -0.45, 0.45)
+					end
+				else
+					w.neck.DesiredAngle = 0
+				end
 			end
 		end
 		for _, dog in dogs do

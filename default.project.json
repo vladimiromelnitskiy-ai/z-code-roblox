@@ -5,9 +5,7 @@
 		"Workspace": {
 			"$className": "Workspace",
 			"$properties": {
-				"StreamingEnabled": true,
-				"StreamingMinRadius": 256,
-				"StreamingTargetRadius": 640
+				"StreamingEnabled": false
 			},
 			"SpawnArea": {
 				"$className": "Model",
@@ -36,53 +34,6 @@
 							0.58
 						],
 						"Material": "Concrete"
-					}
-				},
-				"SafetyPad": {
-					"$className": "Part",
-					"$properties": {
-						"Size": [
-							700,
-							4,
-							400
-						],
-						"Position": [
-							0,
-							-2.3,
-							-150
-						],
-						"Anchored": true,
-						"CanQuery": false,
-						"Color": [
-							0.35,
-							0.35,
-							0.36
-						],
-						"Material": "Concrete",
-						"TopSurface": "Smooth",
-						"BottomSurface": "Smooth"
-					},
-					"Hint": {
-						"$className": "SurfaceGui",
-						"$properties": {
-							"Face": "Top",
-							"SizingMode": "PixelsPerStud",
-							"PixelsPerStud": 20
-						},
-						"Label": {
-							"$className": "TextLabel",
-							"$properties": {
-								"BackgroundTransparency": 1,
-								"Text": "ГОРОД ПОЯВИТСЯ В ИГРЕ - НАЖМИ PLAY (зелёная стрелка) или F5",
-								"TextScaled": true,
-								"TextColor3": [
-									1,
-									1,
-									1
-								],
-								"Font": "GothamBold"
-							}
-						}
 					}
 				}
 			}

@@ -136,8 +136,8 @@ local function buildBuilding()
 		Enum.Material.SmoothPlastic
 	)
 	entranceSignPart = sign
-	surfaceText(sign, "T A X I   D E P O T", Enum.NormalId.Front, Color3.fromRGB(250, 200, 40))
-	surfaceText(sign, "T A X I   D E P O T", Enum.NormalId.Back, Color3.fromRGB(250, 200, 40))
+	surfaceText(sign, "TAXI COMPANY", Enum.NormalId.Front, Color3.fromRGB(250, 200, 40))
+	surfaceText(sign, "TAXI COMPANY", Enum.NormalId.Back, Color3.fromRGB(250, 200, 40))
 
 	-- Постер внутри: наём водителей
 	local poster = box(cx - 10, floorTop + 5, cz - d / 2 + 0.65, 5, 3.4, 0.15, Color3.fromRGB(240, 234, 220))
@@ -227,6 +227,34 @@ local function buildParking()
 		end
 	end
 
+	-- Ворота-арка на въезде со стороны дороги
+	local gateZ = P.SpotZ + 15.5
+	for _, gx in { P.Center.X - 26, P.Center.X + 26 } do
+		part(Vector3.new(2.4, 9, 2.4), CFrame.new(gx, 4.9, gateZ), Color3.fromRGB(150, 78, 58), Enum.Material.Brick)
+		ball(gx, 9.8, gateZ, 2, Color3.fromRGB(196, 40, 40), Enum.Material.SmoothPlastic)
+	end
+	local beam = part(
+		Vector3.new(56, 2.2, 2),
+		CFrame.new(P.Center.X, 10.4, gateZ),
+		Color3.fromRGB(24, 24, 26),
+		Enum.Material.SmoothPlastic
+	)
+	surfaceText(beam, "TAXI COMPANY · въезд", Enum.NormalId.Front, Color3.fromRGB(250, 200, 40))
+	surfaceText(beam, "TAXI COMPANY · въезд", Enum.NormalId.Back, Color3.fromRGB(250, 200, 40))
+
+	-- Зона выдачи автомобилей у первого места
+	local issuePlate = part(
+		Vector3.new(14, 0.08, 10),
+		CFrame.new(P.SpotX[1] + 2, 0.42, P.SpotZ - 12),
+		Color3.fromRGB(60, 120, 70),
+		Enum.Material.Neon
+	)
+	issuePlate.Transparency = 0.5
+	issuePlate.CanCollide = false
+	local issueSign =
+		part(Vector3.new(0.3, 1.4, 5), CFrame.new(P.SpotX[1] + 9, 2.2, P.SpotZ - 12), Color3.fromRGB(24, 24, 26))
+	surfaceText(issueSign, "ВЫДАЧА", Enum.NormalId.Front, Color3.fromRGB(120, 220, 130))
+
 	-- Витринные кэбы: по одному каждого варианта + запасной классический
 	for i, spotX in P.SpotX do
 		local variant = Config.Cab.Variants[i] or Config.Cab.Variants[1]
@@ -312,6 +340,126 @@ function TaxiDepot.Start()
 		end
 	end)
 
+	-- === Катсцена найма: игрок подходит к стойке, работодатель оживает ===
+	local cutsceneStartRemote = remotesFolder:WaitForChild("CutsceneStart")
+	local cutsceneDoneRemote = remotesFolder:WaitForChild("CutsceneDone")
+	local inCutscene: { [Player]: boolean } = {}
+	local clerkFocus: Player? = nil
+
+	local clerkModel = clerkPart and clerkPart.Parent
+	local clerkNeck = clerkModel and clerkModel:FindFirstChild("Neck", true)
+	local clerkShoulder = clerkModel and clerkModel:FindFirstChild("RightShoulder", true)
+	if clerkNeck and not clerkNeck:IsA("Motor6D") then
+		clerkNeck = nil
+	end
+	if clerkShoulder and not clerkShoulder:IsA("Motor6D") then
+		clerkShoulder = nil
+	end
+
+	local baseClerkCF = clerkModel and clerkModel:GetPivot()
+
+	local function restoreClerk()
+		clerkFocus = nil
+		if clerkModel and baseClerkCF then
+			clerkModel:PivotTo(baseClerkCF)
+		end
+		if clerkNeck then
+			clerkNeck.DesiredAngle = 0
+		end
+		if clerkShoulder then
+			clerkShoulder.DesiredAngle = 0
+		end
+	end
+
+	cutsceneStartRemote.OnServerEvent:Connect(function(player)
+		if inCutscene[player] then
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not character or not humanoid or humanoid.Health <= 0 then
+			return
+		end
+
+		inCutscene[player] = true
+		clerkFocus = player
+
+		-- Плавно подводим игрока к стойке (без телепортов)
+		local sp = Config.Cutscene.StandPoint
+		humanoid:MoveTo(Vector3.new(sp.X, sp.Y, sp.Z), 5)
+		humanoid.MoveToFinished:Wait()
+		local oldWalk = humanoid.WalkSpeed
+		humanoid.WalkSpeed = 0
+
+		-- Работодатель следит за игроком и жестикулирует
+		task.spawn(function()
+			local t0 = os.clock()
+			while clerkFocus == player and inCutscene[player] do
+				local targetChar = player.Character
+				local targetRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+				local clerkRoot = clerkPart
+				if targetRoot and targetRoot:IsA("BasePart") and clerkRoot then
+					local delta = targetRoot.Position - clerkRoot.Position
+					local flat = Vector3.new(delta.X, 0, delta.Z)
+					if flat.Magnitude > 1 then
+						local yaw = math.atan2(-flat.X, -flat.Z)
+						if clerkModel then
+							local current = clerkModel:GetPivot()
+							local curYaw = math.atan2(-current.LookVector.X, -current.LookVector.Z)
+							local diff = math.atan2(math.sin(yaw - curYaw), math.cos(yaw - curYaw))
+							local newYaw = curYaw + diff * 0.25
+							clerkModel:PivotTo(CFrame.new(current.Position) * CFrame.Angles(0, newYaw, 0))
+						end
+						if clerkNeck then
+							local pitch = math.atan2(delta.Y, flat.Magnitude)
+							clerkNeck.DesiredAngle = math.clamp(-pitch, -0.5, 0.5)
+						end
+					end
+					if clerkShoulder then
+						clerkShoulder.DesiredAngle = math.sin((os.clock() - t0) * 3.2) * 0.35
+					end
+				end
+				task.wait(0.3)
+			end
+		end)
+
+		-- Клиент запускает камеру и субтитры
+		menuRemote:FireClient(player, true, "cutscene")
+
+		-- Страховка: если клиент молчит, вернём управление через 25 секунд
+		task.delay(25, function()
+			if inCutscene[player] then
+				inCutscene[player] = nil
+				restoreClerk()
+				local char = player.Character
+				local hum = char and char:FindFirstChildOfClass("Humanoid")
+				if hum then
+					hum.WalkSpeed = 16
+				end
+				menuRemote:FireClient(player, true, "cars")
+			end
+		end)
+
+		local conn
+		conn = cutsceneDoneRemote.OnServerEvent:Connect(function(p)
+			if p ~= player then
+				return
+			end
+			conn:Disconnect()
+			if not inCutscene[player] then
+				return
+			end
+			inCutscene[player] = nil
+			restoreClerk()
+			local char = player.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum.WalkSpeed = 16
+			end
+			menuRemote:FireClient(player, true, "cars")
+		end)
+	end)
+
 	local openFor: { [Player]: boolean } = {}
 	task.spawn(function()
 		while true do
@@ -327,7 +475,7 @@ function TaxiDepot.Start()
 						root.Position.Y,
 						Config.Depot.BuildingCenter.Z
 					)).Magnitude
-					inRange = d < 30
+					inRange = d < 40
 				end
 				if inRange and not openFor[player] then
 					openFor[player] = true

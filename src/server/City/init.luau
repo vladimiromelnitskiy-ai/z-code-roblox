@@ -1183,6 +1183,104 @@ end
 
 -- === УКАЗАТЕЛИ, СВЕТОФОРЫ, ПАРКОВКИ ===
 
+-- Британский паб «The Black Cab»
+local GOLD_PUB = Color3.fromRGB(250, 200, 60)
+
+local function buildPub()
+	local model = newModel("Pub")
+	local function mpart(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?)
+		local q = part(size, cf, color, material)
+		q.Parent = model
+		return q
+	end
+
+	local px, pz = 122, 48
+	local brick = Color3.fromRGB(150, 78, 58)
+	mpart(Vector3.new(18, 9, 14), CFrame.new(px, 4.5, pz), brick, Enum.Material.Brick)
+	mpart(Vector3.new(18.8, 0.9, 14.8), CFrame.new(px, 9.4, pz), COLORS.Stone, Enum.Material.Concrete)
+	local roofA =
+		wedge(Vector3.new(19, 4, 15), CFrame.new(px, 11.5, pz), Color3.fromRGB(70, 65, 60), Enum.Material.Slate)
+	roofA.Parent = model
+	local roofB = wedge(
+		Vector3.new(19, 4, 15),
+		CFrame.new(px, 11.5, pz) * CFrame.Angles(0, math.rad(180), 0),
+		Color3.fromRGB(70, 65, 60),
+		Enum.Material.Slate
+	)
+	roofB.Parent = model
+
+	local fascia = mpart(Vector3.new(17, 1.8, 0.5), CFrame.new(px, 8, pz - 7.05), Color3.fromRGB(24, 24, 26))
+	surfaceText(fascia, "THE BLACK CAB", Enum.NormalId.Front, GOLD_PUB)
+	local fasciaBack = mpart(Vector3.new(17, 1.8, 0.5), CFrame.new(px, 8, pz + 7.05), Color3.fromRGB(24, 24, 26))
+	surfaceText(fasciaBack, "THE BLACK CAB", Enum.NormalId.Back, GOLD_PUB)
+
+	for _, wx in { px - 5, px + 5 } do
+		mpart(Vector3.new(5.5, 4, 0.35), CFrame.new(wx, 2.8, pz - 7.1), COLORS.White)
+		local win = mpart(Vector3.new(4.7, 3.2, 0.3), CFrame.new(wx, 2.8, pz - 7.18), COLORS.Glass, Enum.Material.Glass)
+		win.Transparency = 0.35
+		local glow = mpart(
+			Vector3.new(4.5, 3, 0.24),
+			CFrame.new(wx, 2.8, pz - 7.24),
+			Color3.fromRGB(255, 214, 130),
+			Enum.Material.Neon
+		)
+		glow.Transparency = 0.55
+		local light = Instance.new("PointLight")
+		light.Range = 14
+		light.Brightness = 0.8
+		light.Color = Color3.fromRGB(255, 214, 130)
+		light.Parent = glow
+	end
+
+	mpart(Vector3.new(3, 5.6, 0.4), CFrame.new(px, 2.8, pz - 7.12), Color3.fromRGB(45, 45, 50))
+	for _, lx in { px - 8, px + 8 } do
+		ball(lx, 4.4, pz - 7.4, 1, Color3.fromRGB(255, 214, 130), Enum.Material.Neon).Parent = model
+	end
+	mpart(
+		Vector3.new(0.2, 0.2, 1.6),
+		CFrame.new(px + 9.5, 6.8, pz - 7.9),
+		Color3.fromRGB(24, 24, 26),
+		Enum.Material.Metal
+	).Parent =
+		model
+	local hboard = part(Vector3.new(2.6, 1, 0.18), CFrame.new(px + 9.5, 6.1, pz - 8.7), Color3.fromRGB(24, 24, 26))
+	hboard.Parent = model
+	surfaceText(hboard, "PUB", Enum.NormalId.Left, GOLD_PUB)
+	surfaceText(hboard, "PUB", Enum.NormalId.Right, GOLD_PUB)
+
+	mpart(Vector3.new(2, 3, 2), CFrame.new(px + 6, 12, pz + 3), brick, Enum.Material.Brick)
+end
+
+-- Двойные жёлтые линии у бордюров и знак «30»
+local function buildRoadsideDetails()
+	local yellow = Color3.fromRGB(220, 180, 40)
+	for _, z in { -269.5, -271.6, 11.6, 13.7 } do
+		local line = part(Vector3.new(620, 0.06, 0.4), CFrame.new(0, 0.28, z), yellow, Enum.Material.SmoothPlastic)
+		line.CanCollide = false
+	end
+
+	for _, pos in { { 17, -146 }, { -17, 66 } } do
+		pole(pos[1], 3.2, pos[2], 6.4, 0.35, COLORS.Pole, Enum.Material.Metal)
+		local ring = disc(pos[1], 6.4, pos[2], 0.2, 2.4, Color3.fromRGB(200, 40, 40))
+		ring.CanCollide = false
+		local inner = disc(pos[1], 6.45, pos[2], 0.18, 1.9, Color3.fromRGB(245, 245, 245))
+		inner.CanCollide = false
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 50
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Text = "30"
+		label.TextColor3 = Color3.fromRGB(30, 30, 34)
+		label.TextScaled = true
+		label.Font = Enum.Font.GothamBlack
+		label.Parent = gui
+		gui.Parent = inner
+	end
+end
+
 local function buildStreetSigns()
 	for _, s in Config.City.StreetSigns do
 		local model = newModel("StreetSign")
@@ -1597,6 +1695,8 @@ function City.Build()
 		{ "lights", buildStreetlights },
 		{ "forecourt", buildForecourt },
 		{ "props", buildStreetProps },
+		{ "pub", buildPub },
+		{ "roadside", buildRoadsideDetails },
 		{ "signs", buildStreetSigns },
 		{ "traffic", buildTrafficLights },
 		{ "cars", buildParkedCars },

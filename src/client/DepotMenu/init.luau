@@ -221,9 +221,18 @@ function DepotMenu.start()
 
 	workButton.MouseButton1Click:Connect(function()
 		workButton.Visible = false
-		chooseLabel.Visible = true
-		cardsRow.Visible = true
-		doneButton.Visible = true
+		dim.Visible = false
+		panel.Visible = false
+		-- Катсцена: сервер подводит игрока к стойке, работодатель говорит
+		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+		local cutsceneStart = remotes and remotes:FindFirstChild("CutsceneStart")
+		if cutsceneStart and cutsceneStart:IsA("RemoteEvent") then
+			cutsceneStart:FireServer()
+		else
+			chooseLabel.Visible = true
+			cardsRow.Visible = true
+			doneButton.Visible = true
+		end
 	end)
 
 	doneButton.MouseButton1Click:Connect(function()
@@ -238,11 +247,24 @@ function DepotMenu.start()
 
 	gui.Parent = playerGui
 
-	menuRemote.OnClientEvent:Connect(function(open: boolean)
+	menuRemote.OnClientEvent:Connect(function(open: boolean, stage: string?)
+		if open and stage == "cutscene" then
+			-- панель скрыта: играет катсцена (модуль HireCutscene)
+			dim.Visible = false
+			panel.Visible = false
+			return
+		end
 		dim.Visible = open
 		panel.Visible = open
 		if open then
 			resetFlow()
+			if stage == "cars" then
+				-- после катсцены сразу к выбору машины
+				workButton.Visible = false
+				chooseLabel.Visible = true
+				cardsRow.Visible = true
+				doneButton.Visible = true
+			end
 			panel.Position = UDim2.new(0.5, 0, 0.5, 30)
 			TweenService:Create(panel, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 				Position = UDim2.fromScale(0.5, 0.5),
