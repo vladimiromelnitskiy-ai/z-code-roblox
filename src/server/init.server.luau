@@ -22,25 +22,95 @@ local NPC = require(script:WaitForChild("NPC"))
 local TaxiDepot = require(script:WaitForChild("TaxiDepot"))
 
 -- Подсистемы стартуют независимо: сбой одной не должен оставлять пустой мир
-local ok, err = pcall(function()
+local cityOk, cityErr = pcall(function()
 	City.Build()
 end)
-if not ok then
-	warn("[Server] City.Build error: " .. tostring(err))
+if not cityOk then
+	warn("[Server] City.Build error: " .. tostring(cityErr))
 end
 
-ok, err = pcall(function()
+local npcOk, npcErr = pcall(function()
 	NPC.Start()
 end)
-if not ok then
-	warn("[Server] NPC.Start error: " .. tostring(err))
+if not npcOk then
+	warn("[Server] NPC.Start error: " .. tostring(npcErr))
 end
 
-ok, err = pcall(function()
+local depotOk, depotErr = pcall(function()
 	TaxiDepot.Start()
 end)
-if not ok then
-	warn("[Server] TaxiDepot.Start error: " .. tostring(err))
+if not depotOk then
+	warn("[Server] TaxiDepot.Start error: " .. tostring(depotErr))
+end
+
+-- === СТАТУС-ТАБЛО У СПАВНА: видно в игре, что загрузилось ===
+local statusLines: { string } = { "СТАТУС СБОРКИ МИРА" }
+
+if cityOk then
+	local errors = City.Errors or {}
+	if #errors == 0 then
+		table.insert(statusLines, "Город: OK (все 18 систем)")
+	else
+		table.insert(statusLines, "Город: частично, сбоев " .. #errors)
+		for i, e in errors do
+			if i <= 3 then
+				table.insert(statusLines, "  " .. e)
+			end
+		end
+	end
+else
+	table.insert(statusLines, "Город: ОШИБКА " .. tostring(cityErr))
+end
+
+if npcOk then
+	local npcFolder = workspace:FindFirstChild("NPC")
+	table.insert(statusLines, "NPC/живность: " .. (npcFolder and #npcFolder:GetChildren() or 0))
+else
+	table.insert(statusLines, "NPC: ОШИБКА " .. tostring(npcErr))
+end
+
+table.insert(statusLines, "Таксопарк: " .. (depotOk and "OK" or ("ОШИБКА " .. tostring(depotErr))))
+table.insert(statusLines, "Найм: E у стойки/вывески депо")
+
+do
+	local board = Instance.new("Part")
+	board.Size = Vector3.new(20, 11, 1)
+	board.CFrame = CFrame.new(36, 8, -333) * CFrame.Angles(0, math.pi, 0) -- лицом к спавну
+	board.Anchored = true
+	board.Color = Color3.fromRGB(20, 22, 28)
+	board.Material = Enum.Material.SmoothPlastic
+	board.CanTouch = false
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
+
+	local list = Instance.new("Frame")
+	list.Size = UDim2.fromScale(0.92, 0.9)
+	list.Position = UDim2.fromScale(0.04, 0.05)
+	list.BackgroundTransparency = 1
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 14)
+	layout.VerticalAlignment = Enum.VerticalAlignment.Top
+	layout.Parent = list
+	list.Parent = gui
+
+	for i, line in statusLines do
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.new(1, 0, 0, i == 1 and 90 or 44)
+		label.BackgroundTransparency = 1
+		label.Text = line
+		label.TextScaled = true
+		label.Font = i == 1 and Enum.Font.GothamBlack or Enum.Font.GothamBold
+		label.TextColor3 = (i == 1 and Color3.fromRGB(250, 200, 60))
+			or (line:find("ОШИБКА") and Color3.fromRGB(255, 120, 120) or Color3.fromRGB(230, 232, 236))
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		label.Parent = list
+	end
+
+	gui.Parent = board
+	board.Parent = workspace
 end
 
 print(

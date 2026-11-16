@@ -40,6 +40,15 @@ local PANTS = {
 	Color3.fromRGB(90, 80, 75),
 	Color3.fromRGB(35, 50, 90),
 }
+local HAIR = {
+	Color3.fromRGB(45, 35, 30),
+	Color3.fromRGB(120, 85, 50),
+	Color3.fromRGB(200, 170, 110),
+	Color3.fromRGB(30, 30, 32),
+	Color3.fromRGB(150, 60, 40),
+	Color3.fromRGB(90, 90, 95),
+}
+
 local DOG_COLORS = {
 	Color3.fromRGB(150, 110, 70),
 	Color3.fromRGB(60, 55, 50),
@@ -97,13 +106,66 @@ function NPC.makeHuman(
 		end
 	end
 
-	-- Лицо-улыбка на голову
+	-- Лицо-улыбка и причёска на голову
 	local head = rig:FindFirstChild("Head")
 	if head and head:IsA("BasePart") then
 		local face = Instance.new("Decal")
 		face.Texture = "rbxasset://textures/face.png"
 		face.Face = Enum.NormalId.Front
 		face.Parent = head
+
+		local hairRoll = rng:NextNumber()
+		if hairRoll < 0.55 then
+			-- купол причёски
+			local hair = Instance.new("Part")
+			hair.Shape = Enum.PartType.Ball
+			hair.Size = Vector3.new(1.45, 0.75, 1.45)
+			hair.Color = HAIR[rng:NextInteger(1, #HAIR)]
+			hair.Material = Enum.Material.Fabric
+			hair.CanCollide = false
+			hair.CanQuery = false
+			hair.Massless = true
+			hair.Name = "Hair"
+			hair.CFrame = head.CFrame * CFrame.new(0, 0.45, -0.06)
+			hair.Parent = rig
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = head
+			weld.Part1 = hair
+			weld.Parent = hair
+			-- чёлка
+			local fringe = hair:Clone()
+			fringe.Size = Vector3.new(1.45, 0.3, 0.5)
+			fringe.CFrame = head.CFrame * CFrame.new(0, 0.25, -0.52)
+			fringe.Parent = rig
+			local fw = Instance.new("WeldConstraint")
+			fw.Part0 = head
+			fw.Part1 = fringe
+			fw.Parent = fringe
+		elseif hairRoll < 0.7 then
+			-- кепка
+			local cap = Instance.new("Part")
+			cap.Size = Vector3.new(1.4, 0.4, 1.4)
+			cap.Color = Color3.fromRGB(40, 60, 110)
+			cap.Material = Enum.Material.Fabric
+			cap.CanCollide = false
+			cap.CanQuery = false
+			cap.Massless = true
+			cap.Name = "Hair"
+			cap.CFrame = head.CFrame * CFrame.new(0, 0.42, 0)
+			cap.Parent = rig
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = head
+			weld.Part1 = cap
+			weld.Parent = cap
+			local peak = cap:Clone()
+			peak.Size = Vector3.new(1.3, 0.18, 0.7)
+			peak.CFrame = head.CFrame * CFrame.new(0, 0.28, -0.95)
+			peak.Parent = rig
+			local sw = Instance.new("WeldConstraint")
+			sw.Part0 = head
+			sw.Part1 = peak
+			sw.Parent = peak
+		end
 	end
 
 	local humanoid = rig:FindFirstChildOfClass("Humanoid")

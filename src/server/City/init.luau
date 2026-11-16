@@ -1487,31 +1487,40 @@ function City.Build()
 		return cityModel
 	end
 
+	City.Errors = {}
 	cityModel = Instance.new("Model")
 	cityModel.Name = "London"
+	cityModel.Parent = workspace -- парентим сразу: даже частичный город лучше пустоты
 
-	buildGround()
-	buildRoads()
-	buildBridge()
-	buildSidewalks()
-	buildCrosswalks()
-	buildBusiness()
-	buildShops()
-	buildCenter()
-	buildPark()
-	buildOldTown()
-	buildResidential()
-	buildSouthBank()
-	buildStreetlights()
-	buildStreetProps()
-	buildStreetSigns()
-	buildTrafficLights()
-	buildParkedCars()
-	setupLighting()
+	local builders = {
+		{ "ground", buildGround },
+		{ "roads", buildRoads },
+		{ "bridge", buildBridge },
+		{ "sidewalks", buildSidewalks },
+		{ "crosswalks", buildCrosswalks },
+		{ "business", buildBusiness },
+		{ "shops", buildShops },
+		{ "center", buildCenter },
+		{ "park", buildPark },
+		{ "oldtown", buildOldTown },
+		{ "residential", buildResidential },
+		{ "southbank", buildSouthBank },
+		{ "lights", buildStreetlights },
+		{ "props", buildStreetProps },
+		{ "signs", buildStreetSigns },
+		{ "traffic", buildTrafficLights },
+		{ "cars", buildParkedCars },
+		{ "lighting", setupLighting },
+	}
+	for _, b in builders do
+		local ok, err = pcall(b[2])
+		if not ok then
+			warn("[City] " .. b[1] .. " error: " .. tostring(err))
+			table.insert(City.Errors, b[1] .. ": " .. tostring(err))
+		end
+	end
 
 	startCityAnimations()
-
-	cityModel.Parent = workspace
 	return cityModel
 end
 
