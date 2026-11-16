@@ -62,6 +62,19 @@ else
 	table.insert(statusLines, "Город: ОШИБКА " .. tostring(cityErr))
 end
 
+if cityOk then
+	local london = workspace:FindFirstChild("London")
+	local count = 0
+	if london then
+		for _, inst in london:GetDescendants() do
+			if inst:IsA("BasePart") then
+				count += 1
+			end
+		end
+	end
+	table.insert(statusLines, "Деталей города: " .. count)
+end
+
 if npcOk then
 	local npcFolder = workspace:FindFirstChild("NPC")
 	table.insert(statusLines, "NPC/живность: " .. (npcFolder and #npcFolder:GetChildren() or 0))

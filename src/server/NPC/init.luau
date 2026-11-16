@@ -180,7 +180,7 @@ function NPC.makeHuman(
 		humanoid:ScaleTo(rng:NextNumber(0.95, 1.05))
 	end)
 
-	rig:PivotTo(CFrame.new(pos) * CFrame.Angles(0, yaw, 0))
+	rig:PivotTo(CFrame.new(pos.X, pos.Y + 3, pos.Z) * CFrame.Angles(0, yaw, 0))
 	rig.Parent = npcFolder
 	return rig, humanoid
 end

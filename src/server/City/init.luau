@@ -1203,10 +1203,9 @@ local function buildTrafficLights()
 	end
 end
 
--- Припаркованные машины: физическая сборка, рабочие (можно сесть и ехать WASD),
+-- Припаркованные машины: реалистичные седаны, рабочие (посадка E или прыжком на крышу),
 -- пустые — закреплены (не проваливаются и не тратят физику)
-local carRegistry: { { chassis: Part, seat: VehicleSeat, linVel: LinearVelocity, angVel: AngularVelocityConstraint } } =
-	{}
+local carRegistry = {}
 
 local function carDriveLoop()
 	RunService.Heartbeat:Connect(function()
@@ -1218,10 +1217,10 @@ local function carDriveLoop()
 				continue
 			end
 			flat = flat.Unit
-			local speed = seat.Throttle * 32
+			local speed = seat.Throttle * 34
 			entry.linVel.PlaneVelocity = Vector2.new(flat.X * speed, flat.Z * speed)
 			local fwdSpeed = chassis.AssemblyLinearVelocity:Dot(flat)
-			local turnRate = math.rad(28) * math.min(1, math.abs(fwdSpeed) / 12)
+			local turnRate = math.rad(30) * math.min(1, math.abs(fwdSpeed) / 12)
 			if fwdSpeed < -0.5 then
 				turnRate = -turnRate
 			end
@@ -1233,24 +1232,33 @@ local carLoopStarted = false
 
 local function parkedCar(x: number, z: number, yawDeg: number)
 	local model = newModel("Car")
-	local cf = CFrame.new(x, 0.32, z) * CFrame.Angles(0, math.rad(yawDeg), 0)
+	local cf = CFrame.new(x, 0.3, z) * CFrame.Angles(0, math.rad(yawDeg), 0)
 	local color = CAR_COLORS[rng:NextInteger(1, #CAR_COLORS)]
+	local dark = Color3.fromRGB(30, 30, 33)
 
 	local chassis = Instance.new("Part")
-	chassis.Size = Vector3.new(8, 2.2, 15)
-	chassis.CFrame = cf * CFrame.new(0, 1.8, 0)
+	chassis.Size = Vector3.new(7.6, 1.3, 14.5)
+	chassis.CFrame = cf * CFrame.new(0, 1.55, 0)
 	chassis.Color = color
-	chassis.Anchored = true -- пока никто не сидит
+	chassis.Material = Enum.Material.SmoothPlastic
+	chassis.Anchored = true
 	chassis.CustomPhysicalProperties = PhysicalProperties.new(2.5, 0.5, 0.3)
 	chassis.Parent = model
 	model.PrimaryPart = chassis
 
-	local function weldPart(size: Vector3, offset: CFrame, partColor: Color3, material: Enum.Material?): Part
+	local function weldPart(
+		size: Vector3,
+		offset: CFrame,
+		partColor: Color3,
+		material: Enum.Material?,
+		noCollide: boolean?
+	): Part
 		local p = Instance.new("Part")
 		p.Size = size
 		p.CFrame = cf:ToWorldSpace(offset)
 		p.Color = partColor
 		p.Material = material or Enum.Material.SmoothPlastic
+		p.CanCollide = not noCollide
 		p.Parent = model
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = chassis
@@ -1259,15 +1267,76 @@ local function parkedCar(x: number, z: number, yawDeg: number)
 		return p
 	end
 
-	local cabin = weldPart(Vector3.new(6.8, 1.8, 7), CFrame.new(0, 3.6, -0.5), color, Enum.Material.Glass)
-	cabin.Transparency = 0.35
-
-	-- Колёса декоративные
-	for _, w in { { -4, -5 }, { 4, -5 }, { -4, 5 }, { 4, 5 } } do
+	-- Силуэт седана: капот, стеклянная кабина, крыша, багажник
+	weldPart(Vector3.new(7.2, 0.95, 4.4), CFrame.new(0, 2.1, -4.7), color)
+	weldPart(Vector3.new(7.2, 0.85, 3.2), CFrame.new(0, 2.05, 5.4), color)
+	weldPart(Vector3.new(6.6, 0.8, 5.4), CFrame.new(0, 2.9, 0.6), color)
+	local roof = weldPart(Vector3.new(6.5, 0.35, 5.2), CFrame.new(0, 3.65, 0.6), color, nil, true)
+	local windshield = weldPart(
+		Vector3.new(6.4, 1.15, 0.24),
+		CFrame.new(0, 3.05, -2.25) * CFrame.Angles(math.rad(-32), 0, 0),
+		COLORS.Glass,
+		Enum.Material.Glass,
+		true
+	)
+	windshield.Transparency = 0.4
+	local rearGlass = weldPart(
+		Vector3.new(6.4, 1, 0.24),
+		CFrame.new(0, 3.05, 3.35) * CFrame.Angles(math.rad(30), 0, 0),
+		COLORS.Glass,
+		Enum.Material.Glass,
+		true
+	)
+	rearGlass.Transparency = 0.4
+	for _, side in { -1, 1 } do
+		local sg = weldPart(
+			Vector3.new(0.2, 1, 4.6),
+			CFrame.new(side * 3.3, 3.1, 0.6),
+			COLORS.Glass,
+			Enum.Material.Glass,
+			true
+		)
+		sg.Transparency = 0.4
+		weldPart(Vector3.new(0.5, 0.35, 0.35), CFrame.new(side * 3.9, 2.9, -1.9), dark, Enum.Material.Metal, true)
+	end
+	weldPart(Vector3.new(7.7, 0.6, 0.5), CFrame.new(0, 1.35, -7.3), dark)
+	weldPart(Vector3.new(7.7, 0.6, 0.5), CFrame.new(0, 1.35, 7.3), dark)
+	weldPart(Vector3.new(4.6, 0.5, 0.2), CFrame.new(0, 2.35, -7.05), dark, Enum.Material.Metal, true)
+	weldPart(
+		Vector3.new(1.5, 0.35, 0.15),
+		CFrame.new(-2.4, 2.15, -7.16),
+		Color3.fromRGB(255, 246, 214),
+		Enum.Material.Neon,
+		true
+	)
+	weldPart(
+		Vector3.new(1.5, 0.35, 0.15),
+		CFrame.new(2.4, 2.15, -7.16),
+		Color3.fromRGB(255, 246, 214),
+		Enum.Material.Neon,
+		true
+	)
+	weldPart(
+		Vector3.new(1.5, 0.35, 0.15),
+		CFrame.new(-2.4, 2.15, 7.36),
+		Color3.fromRGB(200, 60, 50),
+		Enum.Material.Neon,
+		true
+	)
+	weldPart(
+		Vector3.new(1.5, 0.35, 0.15),
+		CFrame.new(2.4, 2.15, 7.36),
+		Color3.fromRGB(200, 60, 50),
+		Enum.Material.Neon,
+		true
+	)
+	weldPart(Vector3.new(2.6, 0.7, 0.12), CFrame.new(0, 1.7, 7.32), Color3.fromRGB(235, 235, 230), nil, true)
+	for _, w in { { -3.7, -4.6 }, { 3.7, -4.6 }, { -3.7, 4.6 }, { 3.7, 4.6 } } do
+		local arch = weldPart(Vector3.new(0.9, 0.7, 3), CFrame.new(w[1], 2.35, w[2]), dark, Enum.Material.Metal, true)
 		local wheel = Instance.new("Part")
-		wheel.Size = Vector3.new(0.7, 2, 2)
-		wheel.CFrame = cf * CFrame.new(w[1], 1.1, w[2]) * CFrame.Angles(0, 0, math.rad(90))
-		wheel.Color = Color3.fromRGB(28, 28, 30)
+		wheel.Size = Vector3.new(0.8, 2.1, 2.1)
+		wheel.CFrame = cf * CFrame.new(w[1] * 0.94, 1.15, w[2]) * CFrame.Angles(0, 0, math.rad(90))
+		wheel.Color = Color3.fromRGB(26, 26, 28)
 		wheel.CanCollide = false
 		wheel.Parent = model
 		local weld = Instance.new("WeldConstraint")
@@ -1276,14 +1345,11 @@ local function parkedCar(x: number, z: number, yawDeg: number)
 		weld.Parent = wheel
 	end
 
-	weldPart(Vector3.new(1.2, 0.5, 0.3), CFrame.new(-2.6, 2, -7.6), Color3.fromRGB(255, 245, 210), Enum.Material.Neon)
-	weldPart(Vector3.new(1.2, 0.5, 0.3), CFrame.new(2.6, 2, -7.6), Color3.fromRGB(255, 245, 210), Enum.Material.Neon)
-
-	-- Сиденье и аркадный драйвер (как у кэбов)
+	-- Сиденье водителя и аркадный драйвер
 	local seat = Instance.new("VehicleSeat")
 	seat.Size = Vector3.new(2.4, 0.6, 2.4)
-	seat.CFrame = cf * CFrame.new(-1.5, 3.1, 0.5)
-	seat.Color = Color3.fromRGB(60, 60, 64)
+	seat.CFrame = cf * CFrame.new(-1.4, 2.75, 0.4)
+	seat.Color = Color3.fromRGB(55, 58, 64)
 	seat.Material = Enum.Material.Fabric
 	seat.MaxSpeed = 0
 	seat.Torque = 0
@@ -1317,14 +1383,14 @@ local function parkedCar(x: number, z: number, yawDeg: number)
 
 	local entry = { chassis = chassis, seat = seat, linVel = linVel, angVel = angVel }
 
-	-- Сесть за руль по кнопке E
+	-- Посадка по E (подсказка на корпусе) или прыжком на крышу
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Сесть за руль"
-	prompt.ObjectText = "Личная машина"
+	prompt.ObjectText = "Машина"
 	prompt.HoldDuration = 0.2
-	prompt.MaxActivationDistance = 8
+	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
-	prompt.Parent = seat
+	prompt.Parent = chassis
 	prompt.Triggered:Connect(function(player)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
