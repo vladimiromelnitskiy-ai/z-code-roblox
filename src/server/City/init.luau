@@ -214,8 +214,25 @@ local function dashLine(x: number, z0: number, z1: number)
 	local n = math.floor(math.abs(z1 - z0) / step)
 	local dir = (z1 > z0) and 1 or -1
 	for i = 0, n do
-		paintLine(x, 0.36, z0 + dir * (i * step + dashLen / 2), 0.6, dashLen)
+		paintLine(x, 0.31, z0 + dir * (i * step + dashLen / 2), 0.6, dashLen)
 	end
+end
+
+-- Отрезки [lo, hi] между «запрещёнными» полосами вокруг координат breaks (±pad)
+local function freeSegments(breaks: { number }, lo: number, hi: number, pad: number): { { number } }
+	local segs: { { number } } = {}
+	local cursor = lo
+	for _, b in breaks do
+		local b0, b1 = b - pad, b + pad
+		if b0 > cursor then
+			table.insert(segs, { cursor, math.min(b0, hi) })
+		end
+		cursor = math.max(cursor, b1)
+	end
+	if cursor < hi then
+		table.insert(segs, { cursor, hi })
+	end
+	return segs
 end
 
 local function buildRoads()
@@ -223,22 +240,27 @@ local function buildRoads()
 	local half = C.MapSize / 2
 	local w = C.RoadWidth
 
+	-- Все дороги одной толщины: верх на 0.25 (перекрёстки без ступенек)
 	for _, x in C.VerticalRoadsX do
 		local z1 = C.River.Near
 		box(x, 0.05, (-half + z1) / 2, w, 0.4, z1 + half, COLORS.Asphalt, Enum.Material.Asphalt)
 		if x == C.BridgeX then
 			dashLine(x, -half, z1) -- главный проспект — пунктир
 		else
-			paintLine(x, 0.36, (-half + z1) / 2, 0.6, z1 + half)
+			paintLine(x, 0.31, (-half + z1) / 2, 0.6, z1 + half)
 		end
 	end
 	local southFrom, southTo = C.River.Far, half
 	box(C.BridgeX, 0.05, (southFrom + southTo) / 2, w, 0.4, southTo - southFrom, COLORS.Asphalt, Enum.Material.Asphalt)
 	dashLine(C.BridgeX, southFrom, southTo)
 
+	-- Горизонтальные дороги — сегментами между вертикальными (та же высота)
 	for _, z in C.HorizontalRoadsZ do
-		box(0, 0.1, z, C.MapSize, 0.4, w, COLORS.Asphalt, Enum.Material.Asphalt)
-		paintLine(0, 0.41, z, C.MapSize, 0.6)
+		local segs = freeSegments(C.VerticalRoadsX, -half, half, 12)
+		for _, s in segs do
+			box((s[1] + s[2]) / 2, 0.05, z, s[2] - s[1], 0.4, w, COLORS.Asphalt, Enum.Material.Asphalt)
+			paintLine((s[1] + s[2]) / 2, 0.31, z, s[2] - s[1], 0.6)
+		end
 	end
 end
 
@@ -257,8 +279,8 @@ local function buildBridge()
 	local deckLen = (C.River.Far - C.River.Near) + 12
 	local zc = (C.River.Near + C.River.Far) / 2
 
-	box(C.BridgeX, 0.05, zc, C.BridgeWidth, 0.5, deckLen, COLORS.Asphalt, Enum.Material.Asphalt)
-	paintLine(C.BridgeX, 0.36, zc, 0.6, deckLen)
+	box(C.BridgeX, 0.05, zc, C.BridgeWidth, 0.4, deckLen, COLORS.Asphalt, Enum.Material.Asphalt)
+	paintLine(C.BridgeX, 0.31, zc, 0.6, deckLen)
 
 	local railX = C.BridgeWidth / 2 - 0.6
 	box(C.BridgeX - railX, 1.8, zc, 0.8, 3, deckLen, COLORS.StoneDark, Enum.Material.Concrete)
@@ -276,22 +298,6 @@ local function buildBridge()
 	vintageLamp(C.BridgeX + 13, C.River.Far - 3)
 end
 
-local function freeSegments(breaks: { number }, lo: number, hi: number, pad: number): { { number } }
-	local segs: { { number } } = {}
-	local cursor = lo
-	for _, b in breaks do
-		local b0, b1 = b - pad, b + pad
-		if b0 > cursor then
-			table.insert(segs, { cursor, math.min(b0, hi) })
-		end
-		cursor = math.max(cursor, b1)
-	end
-	if cursor < hi then
-		table.insert(segs, { cursor, hi })
-	end
-	return segs
-end
-
 local function buildSidewalks()
 	local C = Config.City
 	local half = C.MapSize / 2
@@ -306,7 +312,7 @@ local function buildSidewalks()
 					0.1,
 					(s[1] + s[2]) / 2,
 					6,
-					0.6,
+					0.4,
 					s[2] - s[1],
 					COLORS.Sidewalk,
 					Enum.Material.Concrete
@@ -320,7 +326,7 @@ local function buildSidewalks()
 					0.1,
 					(C.River.Far + 6 + half) / 2,
 					6,
-					0.6,
+					0.4,
 					half - C.River.Far - 6,
 					COLORS.Sidewalk,
 					Enum.Material.Concrete
@@ -335,14 +341,25 @@ local function buildSidewalks()
 			for _, s in segs do
 				box(
 					(s[1] + s[2]) / 2,
-					0.16,
+					0.1,
 					z + side * off,
 					s[2] - s[1],
-					0.6,
+					0.4,
 					6,
 					COLORS.Sidewalk,
 					Enum.Material.Concrete
 				)
+			end
+		end
+	end
+
+	-- Углы тротуаров на перекрёстках (та же высота, без дырок)
+	for _, vx in C.VerticalRoadsX do
+		for _, hz in C.HorizontalRoadsZ do
+			for _, sx in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					box(vx + sx * off, 0.1, hz + sz * off, 6, 0.4, 6, COLORS.Sidewalk, Enum.Material.Concrete)
+				end
 			end
 		end
 	end
@@ -1083,7 +1100,7 @@ local function buildStreetProps()
 
 	-- Люки на дорогах
 	for _, m in { { 0, -100 }, { 0, 60 }, { -140, -80 }, { 140, 40 }, { 60, 0 }, { -60, 0 } } do
-		local mh = disc(m[1], 0.32, m[2], 0.08, 3, Color3.fromRGB(45, 45, 48), Enum.Material.Metal)
+		local mh = disc(m[1], 0.27, m[2], 0.08, 3, Color3.fromRGB(45, 45, 48), Enum.Material.Metal)
 		mh.CanCollide = false
 	end
 
@@ -1148,7 +1165,7 @@ end
 
 local function parkedCar(x: number, z: number, yawDeg: number)
 	local model = newModel("ParkedCar")
-	local cf = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yawDeg), 0)
+	local cf = CFrame.new(x, 0.32, z) * CFrame.Angles(0, math.rad(yawDeg), 0) -- над асфальтом, не в земле
 	local color = CAR_COLORS[rng:NextInteger(1, #CAR_COLORS)]
 
 	local function mpart(size: Vector3, offset: CFrame, material: Enum.Material?): Part
@@ -1189,13 +1206,29 @@ end
 
 local function setupLighting()
 	local Lighting = game:GetService("Lighting")
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 2.2
+	Lighting.ClockTime = 15.2
+	Lighting.Brightness = 2.3
 	Lighting.GlobalShadows = true
-	Lighting.Ambient = Color3.fromRGB(92, 92, 102)
-	Lighting.OutdoorAmbient = Color3.fromRGB(112, 112, 122)
-	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.4
+	Lighting.Ambient = Color3.fromRGB(96, 92, 90)
+	Lighting.OutdoorAmbient = Color3.fromRGB(118, 114, 108)
+	Lighting.EnvironmentDiffuseScale = 0.65
+	Lighting.EnvironmentSpecularScale = 0.5
+
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.35
+	bloom.Size = 24
+	bloom.Threshold = 1.2
+	bloom.Parent = Lighting
+
+	local colorCorrection = Instance.new("ColorCorrectionEffect")
+	colorCorrection.Saturation = 0.07
+	colorCorrection.Contrast = 0.03
+	colorCorrection.Parent = Lighting
+
+	local sunRays = Instance.new("SunRaysEffect")
+	sunRays.Intensity = 0.1
+	sunRays.Spread = 0.7
+	sunRays.Parent = Lighting
 
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Density = 0.32

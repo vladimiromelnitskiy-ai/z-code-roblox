@@ -8,6 +8,15 @@ local Shared = require(ReplicatedStorage:WaitForChild("Shared"))
 -- Быстрый респавн вместо пяти секунд ожидания
 Players.RespawnTime = 2
 
+-- Ремоуты (до старта модулей)
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+remotes.Parent = ReplicatedStorage
+
+local hired = Instance.new("RemoteEvent")
+hired.Name = "Hired"
+hired.Parent = remotes
+
 local City = require(script:WaitForChild("City"))
 local NPC = require(script:WaitForChild("NPC"))
 local TaxiDepot = require(script:WaitForChild("TaxiDepot"))

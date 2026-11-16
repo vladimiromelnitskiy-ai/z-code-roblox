@@ -13,6 +13,8 @@ local depotModel
 local parkedCabs: { Model } = {}
 local inCutscene: { [Player]: boolean } = {}
 local deskTopPart: Part? = nil
+local entranceSignPart: Part? = nil
+local clerkPart: BasePart? = nil
 
 local WALL = Color3.fromRGB(196, 178, 150)
 local WALL_DARK = Color3.fromRGB(150, 132, 108)
@@ -122,7 +124,7 @@ local function buildBuilding()
 		win.Transparency = 0.5
 	end
 
-	-- Вывеска над входом (текст на самой вывеске)
+	-- Вывеска над входом (текст на самой вывеске; она же — уличная точка найма)
 	local sign = box(
 		cx,
 		floorTop + h + 1.6,
@@ -133,6 +135,7 @@ local function buildBuilding()
 		Color3.fromRGB(24, 24, 26),
 		Enum.Material.SmoothPlastic
 	)
+	entranceSignPart = sign
 	surfaceText(sign, "T A X I   D E P O T", Enum.NormalId.Front, Color3.fromRGB(250, 200, 40))
 
 	-- Постер внутри: наём водителей
@@ -182,20 +185,22 @@ local function buildBuilding()
 	)
 	leafBall.Shape = Enum.PartType.Ball
 
-	-- Администратор за стойкой (статичный NPC)
-	local clerkRig = NPC.makeRig(CFrame.new(D.Clerk.X, floorTop, D.Clerk.Z) * CFrame.Angles(0, math.pi, 0))
-	clerkRig.model.Name = "Clerk"
-	-- фиксируем позу один раз (модуль NPC его не анимирует)
-	local base = clerkRig.origin
-	clerkRig.torso.CFrame = base * CFrame.new(0, 3.1, 0)
-	clerkRig.head.CFrame = base * CFrame.new(0, 5, 0)
-	if clerkRig.hair then
-		clerkRig.hair.CFrame = base * CFrame.new(0, 5.72, 0)
+	-- Администратор за стойкой: живой R15-персонаж в белой рубашке
+	local clerk, clerkHumanoid = NPC.makeHuman(
+		Vector3.new(D.Clerk.X, floorTop, D.Clerk.Z),
+		math.pi, -- лицом к входу (юг)
+		nil,
+		Color3.fromRGB(255, 220, 185),
+		Color3.fromRGB(240, 240, 235),
+		Color3.fromRGB(45, 45, 55)
+	)
+	clerk.Name = "Clerk"
+	NPC.playIdle(clerkHumanoid)
+	local clerkRoot = clerk:FindFirstChild("HumanoidRootPart")
+	if clerkRoot and clerkRoot:IsA("BasePart") then
+		clerkRoot.Anchored = true -- стоит за стойкой стабильно
+		clerkPart = clerkRoot
 	end
-	clerkRig.legL.CFrame = base * CFrame.new(-0.52, 2.1, 0) * CFrame.new(0, -1, 0)
-	clerkRig.legR.CFrame = base * CFrame.new(0.52, 2.1, 0) * CFrame.new(0, -1, 0)
-	clerkRig.armL.CFrame = base * CFrame.new(-1.36, 4, 0) * CFrame.Angles(math.rad(-50), 0, 0) * CFrame.new(0, -0.95, 0)
-	clerkRig.armR.CFrame = base * CFrame.new(1.36, 4, 0) * CFrame.Angles(math.rad(-50), 0, 0) * CFrame.new(0, -0.95, 0)
 end
 
 local function buildParking()
@@ -267,6 +272,13 @@ local function hirePlayer(player: Player)
 	character:PivotTo(seat.CFrame * CFrame.new(0, 3, 0))
 	humanoid.Sit = true
 	seat:Sit(humanoid)
+
+	-- Видимое подтверждение найма
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local hired = remotes and remotes:FindFirstChild("Hired")
+	if hired and hired:IsA("RemoteEvent") then
+		hired:FireClient(player)
+	end
 end
 
 function TaxiDepot.Start()
@@ -281,18 +293,32 @@ function TaxiDepot.Start()
 	buildBuilding()
 	buildParking()
 
-	-- Стойка: точка найма
-	local deskPrompt = Instance.new("ProximityPrompt")
-	deskPrompt.ActionText = "Устроиться на работу"
-	deskPrompt.ObjectText = "Стойка регистрации"
-	deskPrompt.HoldDuration = 0.4
-	deskPrompt.MaxActivationDistance = 20
-	deskPrompt.RequiresLineOfSight = false
-	deskPrompt.Parent = deskTopPart
+	local function hirePrompt(parent: Instance, objectText: string)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Устроиться на работу"
+		prompt.ObjectText = objectText
+		prompt.HoldDuration = 0.4
+		prompt.MaxActivationDistance = 20
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = parent
+		prompt.Triggered:Connect(function(player)
+			local ok, err = pcall(hirePlayer, player)
+			if not ok then
+				warn("[TaxiDepot] hire error: " .. tostring(err))
+			end
+		end)
+	end
 
-	deskPrompt.Triggered:Connect(function(player)
-		hirePlayer(player)
-	end)
+	-- Три точки найма: администратор, стойка внутри и вывеска у входа
+	if clerkPart then
+		hirePrompt(clerkPart, "Администратор")
+	end
+	if deskTopPart then
+		hirePrompt(deskTopPart, "Стойка регистрации")
+	end
+	if entranceSignPart then
+		hirePrompt(entranceSignPart, "Вход в таксопарк")
+	end
 end
 
 return TaxiDepot

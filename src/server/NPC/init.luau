@@ -54,29 +54,69 @@ local ANIM_IDLE = "rbxassetid://180435571"
 -- === СОЗДАНИЕ ПЕРСОНАЖА ===
 
 -- Возвращает модель R15-персонажа с гуманоидом, цветами и лицом
-function NPC.makeHuman(pos: Vector3, yaw: number, walkSpeed: number?): (Model, Humanoid)
-	local hd = Instance.new("HumanoidDescription")
-	local skin = SKIN[rng:NextInteger(1, #SKIN)]
-	local shirt = SHIRT[rng:NextInteger(1, #SHIRT)]
-	local pants = PANTS[rng:NextInteger(1, #PANTS)]
-	hd.HeadColor3 = skin
-	hd.TorsoColor3 = shirt
-	hd.LeftArmColor3 = shirt
-	hd.RightArmColor3 = shirt
-	hd.LeftLegColor3 = pants
-	hd.RightLegColor3 = pants
-	hd.Face = "27620877" -- классическая улыбка
-	hd.HeightScale = rng:NextNumber(0.93, 1.06)
-	hd.WidthScale = rng:NextNumber(0.94, 1.04)
-	hd.HeadScale = rng:NextNumber(0.96, 1.03)
+function NPC.makeHuman(
+	pos: Vector3,
+	yaw: number,
+	walkSpeed: number?,
+	skinColor: Color3?,
+	shirtColor: Color3?,
+	pantsColor: Color3?
+): (Model, Humanoid)
+	if not npcFolder then
+		npcFolder = Instance.new("Folder")
+		npcFolder.Name = "NPC"
+		npcFolder.Parent = workspace
+	end
+	local skin = skinColor or SKIN[rng:NextInteger(1, #SKIN)]
+	local shirt = shirtColor or SHIRT[rng:NextInteger(1, #SHIRT)]
+	local pants = pantsColor or PANTS[rng:NextInteger(1, #PANTS)]
 
-	local rig = Players:CreateHumanoidRigFromDescription(hd, Enum.HumanoidRigType.R15)
+	-- Стандартный R15-риг, раскрашиваем напрямую по частям (безопасно)
+	local rig = Players:CreateHumanoidRigFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+
+	local partColors: { [string]: Color3 } = {
+		Head = skin,
+		UpperTorso = shirt,
+		LowerTorso = shirt,
+		LeftUpperArm = shirt,
+		LeftLowerArm = skin,
+		LeftHand = skin,
+		RightUpperArm = shirt,
+		RightLowerArm = skin,
+		RightHand = skin,
+		LeftUpperLeg = pants,
+		LeftLowerLeg = pants,
+		LeftFoot = Color3.fromRGB(40, 40, 44),
+		RightUpperLeg = pants,
+		RightLowerLeg = pants,
+		RightFoot = Color3.fromRGB(40, 40, 44),
+	}
+	for _, part in rig:GetDescendants() do
+		if part:IsA("BasePart") and partColors[part.Name] then
+			part.Color = partColors[part.Name]
+		end
+	end
+
+	-- Лицо-улыбка на голову
+	local head = rig:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		local face = Instance.new("Decal")
+		face.Texture = "rbxasset://textures/face.png"
+		face.Face = Enum.NormalId.Front
+		face.Parent = head
+	end
+
 	local humanoid = rig:FindFirstChildOfClass("Humanoid")
 	humanoid.WalkSpeed = walkSpeed or rng:NextNumber(Config.NPC.WalkSpeed[1], Config.NPC.WalkSpeed[2])
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.BreakJointsOnDeath = false
 	humanoid.MaxHealth = 100
+
+	-- Небольшой разброс роста
+	pcall(function()
+		humanoid:ScaleTo(rng:NextNumber(0.95, 1.05))
+	end)
 
 	rig:PivotTo(CFrame.new(pos) * CFrame.Angles(0, yaw, 0))
 	rig.Parent = npcFolder
@@ -98,12 +138,14 @@ local function loadTrack(humanoid: Humanoid, id: string): AnimationTrack?
 end
 
 -- Стоячая поза с лёгким дыханием (иначе риг замирает как манекен)
-local function playIdle(humanoid: Humanoid)
+function NPC.playIdle(humanoid: Humanoid)
 	local track = loadTrack(humanoid, ANIM_IDLE)
 	if track then
 		track:Play(0.3)
 	end
 end
+
+local playIdle = NPC.playIdle
 
 -- Предмет в руке (сумка, портфель, зонт)
 local function attachProp(rig: Model, propName: string)
