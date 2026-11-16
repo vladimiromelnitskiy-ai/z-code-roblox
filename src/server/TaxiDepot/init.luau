@@ -59,6 +59,18 @@ local function pole(
 	return part(Vector3.new(height, diameter, diameter), cf, color, material)
 end
 
+local function ball(x: number, y: number, z: number, diameter: number, color: Color3, material: Enum.Material?): Part
+	local p = Instance.new("Part")
+	p.Shape = Enum.PartType.Ball
+	p.Size = Vector3.new(diameter, diameter, diameter)
+	p.CFrame = CFrame.new(x, y, z)
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.Anchored = true
+	p.Parent = depotModel
+	return p
+end
+
 local function surfaceText(parent: Part, text: string, face: Enum.NormalId, textColor: Color3?)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
@@ -82,109 +94,96 @@ local function buildBuilding()
 	local w, h, d = D.BuildingSize.X, D.BuildingSize.Y, D.BuildingSize.Z
 	local floorTop = 0.4
 
-	-- Пол и крыша
-	box(cx, floorTop - 0.2, cz, w, 0.4, d, FLOOR, Enum.Material.Concrete)
-	box(cx, floorTop + h + 0.5, cz, w + 1, 1, d + 1, WALL_DARK, Enum.Material.Concrete)
+	-- Современное здание: светлые панели, витражи, плоская крыша
+	local PANEL = Color3.fromRGB(205, 205, 208)
+	local PANEL_DARK = Color3.fromRGB(90, 94, 100)
+	local GLASS = Color3.fromRGB(110, 140, 160)
 
-	-- Северная стена (глухая, с окном)
-	box(cx, floorTop + h / 2, cz - d / 2, w, h, 1, WALL, Enum.Material.Brick)
-	local backWin = box(
-		cx,
-		floorTop + h * 0.62,
-		cz - d / 2 - 0.1,
-		w * 0.6,
-		h * 0.3,
-		0.3,
-		Color3.fromRGB(90, 110, 130),
-		Enum.Material.Glass
-	)
-	backWin.Transparency = 0.5
+	box(cx, floorTop - 0.2, cz, w, 0.4, d, Color3.fromRGB(120, 120, 124), Enum.Material.Concrete)
+	box(cx, floorTop + h + 0.5, cz, w + 1.6, 0.8, d + 1.6, PANEL_DARK, Enum.Material.SmoothPlastic)
+	box(cx - w / 2 - 0.5, floorTop + h + 1.1, cz, 1, 0.8, d + 1.6, PANEL, Enum.Material.Metal)
+	box(cx + w / 2 + 0.5, floorTop + h + 1.1, cz, 1, 0.8, d + 1.6, PANEL, Enum.Material.Metal)
 
-	-- Боковые стены
-	box(cx - w / 2, floorTop + h / 2, cz, 1, h, d, WALL, Enum.Material.Brick)
-	box(cx + w / 2, floorTop + h / 2, cz, 1, h, d, WALL, Enum.Material.Brick)
+	box(cx, floorTop + h / 2, cz - d / 2, w, h, 1, PANEL, Enum.Material.Metal)
+	box(cx - w / 2, floorTop + h / 2, cz, 1, h, d, PANEL, Enum.Material.Metal)
+	box(cx + w / 2, floorTop + h / 2, cz, 1, h, d, PANEL, Enum.Material.Metal)
 
-	-- Южная стена с входом (дверной проём по центру)
+	-- Витраж фасада со стойками
 	local side = (w - D.DoorGap) / 2
-	box(cx - (D.DoorGap / 2 + side / 2), floorTop + h / 2, cz + d / 2, side, h, 1, WALL, Enum.Material.Brick)
-	box(cx + (D.DoorGap / 2 + side / 2), floorTop + h / 2, cz + d / 2, side, h, 1, WALL, Enum.Material.Brick)
-	box(cx, floorTop + h - 1.4, cz + d / 2, D.DoorGap, 2.8, 1, WALL, Enum.Material.Brick)
-	-- окна по бокам двери
-	for _, sideX in { cx - side / 2 - 2, cx + side / 2 + 2 } do
-		local win = box(
-			sideX,
-			floorTop + h * 0.55,
-			cz + d / 2 + 0.1,
-			4,
-			3,
-			0.3,
-			Color3.fromRGB(90, 110, 130),
-			Enum.Material.Glass
-		)
-		win.Transparency = 0.5
+	for _, sx in { -1, 1 } do
+		local segCX = cx + sx * (D.DoorGap / 2 + side / 2)
+		box(segCX, floorTop + 1, cz + d / 2, side, 2, 0.6, PANEL_DARK, Enum.Material.Metal)
+		local glass = box(segCX, floorTop + h / 2 + 0.5, cz + d / 2, side, h - 2, 0.25, GLASS, Enum.Material.Glass)
+		glass.Transparency = 0.42
+		for i = 1, 3 do
+			box(
+				segCX - side / 2 + i * side / 4,
+				floorTop + h / 2 + 0.5,
+				cz + d / 2 + 0.2,
+				0.35,
+				h - 2,
+				0.3,
+				PANEL_DARK,
+				Enum.Material.Metal
+			)
+		end
 	end
+	box(cx, floorTop + h - 1.2, cz + d / 2, D.DoorGap, 2.4, 0.8, PANEL_DARK, Enum.Material.Metal)
+	local doorGlass = box(cx, floorTop + 3, cz + d / 2, D.DoorGap - 0.8, 5.2, 0.24, GLASS, Enum.Material.Glass)
+	doorGlass.Transparency = 0.4
+	box(cx, floorTop + 3, cz + d / 2 + 0.2, 0.3, 5.2, 0.35, PANEL_DARK, Enum.Material.Metal)
 
-	-- Вывеска над входом (текст на самой вывеске; она же — уличная точка найма)
-	local sign = box(
-		cx,
-		floorTop + h + 1.6,
-		cz + d / 2 + 0.6,
-		10,
-		1.8,
-		0.4,
-		Color3.fromRGB(24, 24, 26),
-		Enum.Material.SmoothPlastic
-	)
-	entranceSignPart = sign
-	surfaceText(sign, "TAXI COMPANY", Enum.NormalId.Front, Color3.fromRGB(250, 200, 40))
-	surfaceText(sign, "TAXI COMPANY", Enum.NormalId.Back, Color3.fromRGB(250, 200, 40))
+	-- Козырёк над входом со светящимся лайтбоксом
+	box(cx, floorTop + 6.4, cz + d / 2 + 3, w * 0.72, 0.5, 6.5, PANEL_DARK, Enum.Material.Metal)
+	for _, px in { cx - w * 0.3, cx + w * 0.3 } do
+		pole(px, 3.2, cz + d / 2 + 5.6, 6, 0.5, PANEL_DARK, Enum.Material.Metal)
+	end
+	local lightbox = box(cx, floorTop + 5.5, cz + d / 2 + 3.4, 12, 1.4, 0.5, Color3.fromRGB(24, 24, 26))
+	surfaceText(lightbox, "TAXI COMPANY", Enum.NormalId.Front, Color3.fromRGB(250, 200, 60))
+	surfaceText(lightbox, "TAXI COMPANY", Enum.NormalId.Back, Color3.fromRGB(250, 200, 60))
 
-	-- Постер внутри: наём водителей
-	local poster = box(cx - 10, floorTop + 5, cz - d / 2 + 0.65, 5, 3.4, 0.15, Color3.fromRGB(240, 234, 220))
-	surfaceText(
-		poster,
-		"ТРЕБУЮТСЯ ВОДИТЕЛИ КЭБОВ",
-		Enum.NormalId.Back,
-		Color3.fromRGB(40, 40, 44)
-	)
+	-- Крышная вывеска на раме
+	pole(cx - 8, floorTop + h + 2.6, cz, 3, 0.4, PANEL_DARK, Enum.Material.Metal)
+	pole(cx + 8, floorTop + h + 2.6, cz, 3, 0.4, PANEL_DARK, Enum.Material.Metal)
+	local roofSign = box(cx, floorTop + h + 3.6, cz, 18, 2.4, 0.4, Color3.fromRGB(24, 24, 26))
+	surfaceText(roofSign, "TAXI COMPANY", Enum.NormalId.Front, Color3.fromRGB(250, 200, 60))
+	surfaceText(roofSign, "TAXI.COM", Enum.NormalId.Back, Color3.fromRGB(250, 200, 60))
 
-	-- Интерьер: свет
-	for _, lx in { cx - 10, cx + 10 } do
-		local lamp = box(lx, floorTop + h - 1, cz, 3, 0.4, 1.2, Color3.fromRGB(255, 240, 200), Enum.Material.Neon)
+	-- Интерьер: LED-линии потолка
+	for _, lx in { cx - 9, cx, cx + 9 } do
+		local led = box(lx, floorTop + h - 0.7, cz, 10, 0.25, 0.5, Color3.fromRGB(255, 250, 235), Enum.Material.Neon)
 		local light = Instance.new("PointLight")
-		light.Range = 26
-		light.Brightness = 1.4
-		light.Color = Color3.fromRGB(255, 245, 220)
-		light.Parent = lamp
+		light.Range = 24
+		light.Brightness = 1.3
+		light.Color = Color3.fromRGB(255, 248, 232)
+		light.Parent = led
 	end
 
-	-- Стойка регистрации
+	-- Лого-стена за администратором
+	local logoWall = box(cx, floorTop + 5, cz - d / 2 + 0.7, 12, 6, 0.3, Color3.fromRGB(24, 24, 26))
+	surfaceText(logoWall, "TAXI COMPANY", Enum.NormalId.Back, Color3.fromRGB(250, 200, 60))
+
+	-- Современная стойка: мраморный топ, тёмный фронт
 	local dx, dz = D.Desk.X, D.Desk.Z
-	box(dx, floorTop + 1.7, dz, 9, 3.4, 2, Color3.fromRGB(96, 74, 52), Enum.Material.Wood)
-	deskTopPart = box(dx, floorTop + 3.5, dz, 9.8, 0.3, 2.8, Color3.fromRGB(60, 46, 34), Enum.Material.Wood)
-	-- компьютер на стойке
-	box(dx + 2.6, floorTop + 4.3, dz, 2.2, 1.4, 0.3, Color3.fromRGB(30, 30, 34), Enum.Material.SmoothPlastic)
-	-- табличка стойки (текст на табличке)
-	local deskSign =
-		box(dx, floorTop + 4.1, dz + 1.45, 4, 0.9, 0.15, Color3.fromRGB(24, 24, 26), Enum.Material.SmoothPlastic)
-	surfaceText(deskSign, "РЕГИСТРАЦИЯ", Enum.NormalId.Front)
+	deskTopPart = box(dx, floorTop + 3.5, dz, 9.8, 0.3, 2.8, Color3.fromRGB(235, 235, 238), Enum.Material.Marble)
+	box(dx, floorTop + 1.7, dz, 9, 3.4, 2, Color3.fromRGB(35, 38, 44), Enum.Material.SmoothPlastic)
+	local deskSign = box(dx, floorTop + 4.1, dz + 1.45, 4, 0.9, 0.15, Color3.fromRGB(35, 38, 44))
+	surfaceText(deskSign, "РЕГИСТРАЦИЯ", Enum.NormalId.Front, Color3.fromRGB(250, 200, 60))
+	box(dx + 2.6, floorTop + 4.3, dz, 2.2, 1.4, 0.25, Color3.fromRGB(25, 25, 30))
 
-	-- Стулья для ожидающих
-	for _, offset in { { -8, 6 }, { -5, 6 }, { 8, 6 } } do
+	-- Зона ожидания: современные диваны
+	for _, offset in { { -8, 5.5 }, { 8, 5.5 } } do
 		local bx, bz = cx + offset[1], cz + offset[2]
-		box(bx, floorTop + 1.1, bz, 3, 0.4, 3, Color3.fromRGB(70, 70, 78), Enum.Material.Fabric)
-		box(bx, floorTop + 2.2, bz + 1.2, 3, 2.4, 0.5, Color3.fromRGB(70, 70, 78), Enum.Material.Fabric)
+		box(bx, floorTop + 1, bz, 5.5, 0.5, 2.2, Color3.fromRGB(70, 90, 120), Enum.Material.Fabric)
+		box(bx, floorTop + 2.1, bz + 0.9, 5.5, 1.6, 0.4, Color3.fromRGB(70, 90, 120), Enum.Material.Fabric)
+		box(bx, floorTop + 0.5, bz - 0.9, 5.5, 1, 0.3, Color3.fromRGB(50, 52, 58), Enum.Material.Metal)
 	end
 
-	-- Растение у стены
-	pole(cx - 13, floorTop + 1.4, cz - 8, 2.8, 2, Color3.fromRGB(150, 120, 80), Enum.Material.Concrete)
-	local leafBall = part(
-		Vector3.new(3, 3, 3),
-		CFrame.new(cx - 13, floorTop + 4.2, cz - 8),
-		Color3.fromRGB(70, 130, 60),
-		Enum.Material.Grass
-	)
-	leafBall.Shape = Enum.PartType.Ball
+	-- Растения в кадках
+	for _, px in { cx - 12, cx + 12 } do
+		pole(px, floorTop + 1.2, cz - 6, 2.4, 2, Color3.fromRGB(60, 62, 66), Enum.Material.Metal)
+		ball(px, floorTop + 3.6, cz - 6, 2.6, Color3.fromRGB(70, 125, 60), Enum.Material.Grass)
+	end
 
 	-- Администратор за стойкой: живой R15-персонаж в белой рубашке
 	local clerk, clerkHumanoid = NPC.makeHuman(
@@ -469,13 +468,9 @@ function TaxiDepot.Start()
 				local root = character and character:FindFirstChild("HumanoidRootPart")
 				local inRange = false
 				if root and root:IsA("BasePart") then
-					-- от центра здания депо: вход, стойка и край парковки
-					local d = (root.Position - Vector3.new(
-						Config.Depot.BuildingCenter.X,
-						root.Position.Y,
-						Config.Depot.BuildingCenter.Z
-					)).Magnitude
-					inRange = d < 40
+					-- строго в 3 метрах от стойки регистрации
+					local d = (root.Position - Vector3.new(Config.Depot.Desk.X, root.Position.Y, Config.Depot.Desk.Z)).Magnitude
+					inRange = d < 3
 				end
 				if inRange and not openFor[player] then
 					openFor[player] = true
