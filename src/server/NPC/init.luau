@@ -62,7 +62,79 @@ local ANIM_IDLE = "rbxassetid://180435571"
 
 -- === СОЗДАНИЕ ПЕРСОНАЖА ===
 
--- Возвращает модель R15-персонажа с гуманоидом, цветами и лицом
+-- Запасной классический риг R6: собирается из простых деталей, не зависит от API аватаров
+local function buildR6(skin: Color3, shirt: Color3, pants: Color3): Model
+	local model = Instance.new("Model")
+
+	local function part(name: string, size: Vector3, color: Color3): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = color
+		p.Material = Enum.Material.SmoothPlastic
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = model
+		return p
+	end
+
+	local hrp = part("HumanoidRootPart", Vector3.new(2, 2, 1), shirt)
+	hrp.Transparency = 1
+	local torso = part("Torso", Vector3.new(2, 2, 1), shirt)
+	local head = part("Head", Vector3.new(1.2, 1.2, 1.2), skin)
+	local la = part("Left Arm", Vector3.new(1, 2, 1), shirt)
+	local ra = part("Right Arm", Vector3.new(1, 2, 1), shirt)
+	local ll = part("Left Leg", Vector3.new(1, 2, 1), pants)
+	local rl = part("Right Leg", Vector3.new(1, 2, 1), pants)
+
+	local function motor(name: string, parent: BasePart, child: BasePart, c0: CFrame, c1: CFrame)
+		local m = Instance.new("Motor6D")
+		m.Name = name
+		m.Part0 = parent
+		m.Part1 = child
+		m.C0 = c0
+		m.C1 = c1
+		m.Parent = parent
+		return m
+	end
+
+	-- Стандартные смещения суставов R6
+	torso.CFrame = CFrame.new(0, 3, 0)
+	hrp.CFrame = torso.CFrame
+	head.CFrame = torso.CFrame * CFrame.new(0, 1.5, 0)
+	la.CFrame = torso.CFrame * CFrame.new(-1.5, 0, 0)
+	ra.CFrame = torso.CFrame * CFrame.new(1.5, 0, 0)
+	ll.CFrame = torso.CFrame * CFrame.new(-0.5, -2, 0)
+	rl.CFrame = torso.CFrame * CFrame.new(0.5, -2, 0)
+
+	motor(
+		"RootJoint",
+		hrp,
+		torso,
+		CFrame.new(0, 0, 0) * CFrame.Angles(-math.pi / 2, 0, math.pi),
+		CFrame.new(0, 0, 0) * CFrame.Angles(-math.pi / 2, 0, math.pi)
+	)
+	motor("Neck", torso, head, CFrame.new(0, 1, 0), CFrame.new(0, -0.5, 0))
+	motor("Left Shoulder", torso, la, CFrame.new(-1, 0.5, 0), CFrame.new(0.5, 0.5, 0))
+	motor("Right Shoulder", torso, ra, CFrame.new(1, 0.5, 0), CFrame.new(-0.5, 0.5, 0))
+	motor("Left Hip", torso, ll, CFrame.new(-1, -1, 0), CFrame.new(-0.5, 1, 0))
+	motor("Right Hip", torso, rl, CFrame.new(1, -1, 0), CFrame.new(0.5, 1, 0))
+
+	local face = Instance.new("Decal")
+	face.Texture = "rbxasset://textures/face.png"
+	face.Face = Enum.NormalId.Front
+	face.Parent = head
+
+	local humanoid = Instance.new("Humanoid")
+	humanoid.Parent = model
+	model.PrimaryPart = hrp
+	model.Name = "NPC"
+	return model
+end
+
+NPC.LastError = nil
+
+-- Возвращает модель персонажа с гуманоидом, цветами и лицом
 function NPC.makeHuman(
 	pos: Vector3,
 	yaw: number,
@@ -80,10 +152,28 @@ function NPC.makeHuman(
 	local shirt = shirtColor or SHIRT[rng:NextInteger(1, #SHIRT)]
 	local pants = pantsColor or PANTS[rng:NextInteger(1, #PANTS)]
 
-	-- Стандартный R15-риг, раскрашиваем напрямую по частям (безопасно)
-	local rig = Players:CreateHumanoidRigFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+	-- R15 под защитой; при сбое — процедурный R6 (собирается всегда)
+	local rig: Model? = nil
+	local r15ok, r15result = pcall(function()
+		return Players:CreateHumanoidRigFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+	end)
+	if r15ok and r15result then
+		rig = r15result
+	else
+		NPC.LastError = tostring(r15result)
+		warn("[NPC] R15 create failed, using R6 fallback: " .. tostring(r15result))
+		rig = buildR6(skin, shirt, pants)
+	end
+	if not rig then
+		rig = buildR6(skin, shirt, pants)
+	end
 
 	local partColors: { [string]: Color3 } = {
+		["Left Arm"] = shirt,
+		["Right Arm"] = shirt,
+		["Left Leg"] = pants,
+		["Right Leg"] = pants,
+		["Torso"] = shirt,
 		Head = skin,
 		UpperTorso = shirt,
 		LowerTorso = shirt,

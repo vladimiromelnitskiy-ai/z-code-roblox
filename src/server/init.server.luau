@@ -78,6 +78,9 @@ end
 if npcOk then
 	local npcFolder = workspace:FindFirstChild("NPC")
 	table.insert(statusLines, "NPC/живность: " .. (npcFolder and #npcFolder:GetChildren() or 0))
+	if NPC.LastError then
+		table.insert(statusLines, "NPC R15 сбой (R6 запасной): " .. NPC.LastError:sub(1, 90))
+	end
 else
 	table.insert(statusLines, "NPC: ОШИБКА " .. tostring(npcErr))
 end

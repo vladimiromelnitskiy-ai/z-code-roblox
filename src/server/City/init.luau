@@ -1114,6 +1114,17 @@ local function busStop(x: number, z: number)
 	mpart(Vector3.new(4.5, 1.2, 0.3), CFrame.new(x + 3, 1.7, z - 0.8), COLORS.Trunk, Enum.Material.Wood)
 end
 
+-- Асфальтовый двор: спавн — таксопарк — выезд на дорогу (вместо бетонного пустыря)
+local function buildForecourt()
+	local apron = box(37, 0.14, -321, 58, 0.28, 62, COLORS.Asphalt, Enum.Material.Asphalt)
+	apron.CanTouch = false
+	-- направляющая разметка к стоянке
+	for _, z in { -331, -321, -311 } do
+		local line = part(Vector3.new(0.5, 0.06, 24), CFrame.new(44, 0.3, z), COLORS.Line, Enum.Material.SmoothPlastic)
+		line.CanCollide = false
+	end
+end
+
 local function buildStreetProps()
 	busStop(16, -200)
 	busStop(-16, 100)
@@ -1572,6 +1583,7 @@ function City.Build()
 		{ "residential", buildResidential },
 		{ "southbank", buildSouthBank },
 		{ "lights", buildStreetlights },
+		{ "forecourt", buildForecourt },
 		{ "props", buildStreetProps },
 		{ "signs", buildStreetSigns },
 		{ "traffic", buildTrafficLights },
