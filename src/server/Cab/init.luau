@@ -30,11 +30,21 @@ local function newPart(size: Vector3, cf: CFrame, color: Color3, material: Enum.
 end
 
 -- Создаёт кэб в точке groundPos (низ на земле), лицом вперёд по cf. Возвращает модель.
-function Cab.build(groundCF: CFrame): Model
+function Cab.build(
+	groundCF: CFrame,
+	variant: { Id: string, Name: string, Desc: string, Color: { number }, MaxSpeed: number }?
+): Model
 	local model = Instance.new("Model")
 	model.Name = "BlackCab"
 
-	local chassis = newPart(Vector3.new(9, 1.6, 17), groundCF * CFrame.new(0, 1.9, 0), BLACK)
+	local bodyColor = BLACK
+	local maxSpeed = Config.Cab.MaxSpeed
+	if variant then
+		bodyColor = Color3.fromRGB(variant.Color[1], variant.Color[2], variant.Color[3])
+		maxSpeed = variant.MaxSpeed
+	end
+
+	local chassis = newPart(Vector3.new(9, 1.6, 17), groundCF * CFrame.new(0, 1.9, 0), bodyColor)
 	chassis.CustomPhysicalProperties = PhysicalProperties.new(3, 0.5, 0.3)
 	chassis.Anchored = true -- закреплён, пока никто не сидит
 	chassis.Parent = model
@@ -50,9 +60,9 @@ function Cab.build(groundCF: CFrame): Model
 	end
 
 	-- Кузов: капот, кабина, багажник, бамперы
-	weldToChassis(newPart(Vector3.new(8.4, 1.2, 4.6), CFrame.new(), BLACK), CFrame.new(0, 2.6, -5.6))
-	weldToChassis(newPart(Vector3.new(8.4, 2.8, 7.6), CFrame.new(), BLACK), CFrame.new(0, 3.9, 0.4))
-	weldToChassis(newPart(Vector3.new(8.4, 1.4, 3.6), CFrame.new(), BLACK), CFrame.new(0, 2.7, 6.2))
+	weldToChassis(newPart(Vector3.new(8.4, 1.2, 4.6), CFrame.new(), bodyColor), CFrame.new(0, 2.6, -5.6))
+	weldToChassis(newPart(Vector3.new(8.4, 2.8, 7.6), CFrame.new(), bodyColor), CFrame.new(0, 3.9, 0.4))
+	weldToChassis(newPart(Vector3.new(8.4, 1.4, 3.6), CFrame.new(), bodyColor), CFrame.new(0, 2.7, 6.2))
 	weldToChassis(newPart(Vector3.new(8.8, 1, 0.8), CFrame.new(), CREAM), CFrame.new(0, 1.5, -8.4))
 	weldToChassis(newPart(Vector3.new(8.8, 1, 0.8), CFrame.new(), CREAM), CFrame.new(0, 1.5, 8.4))
 
@@ -71,7 +81,7 @@ function Cab.build(groundCF: CFrame): Model
 	weldToChassis(sideGlassR, CFrame.new(4.25, 4.1, 0.4))
 
 	-- Крыша и шашка TAXI (текст на самой шашке)
-	weldToChassis(newPart(Vector3.new(8.6, 0.7, 8), CFrame.new(), BLACK), CFrame.new(0, 5.55, 0.4))
+	weldToChassis(newPart(Vector3.new(8.6, 0.7, 8), CFrame.new(), bodyColor), CFrame.new(0, 5.55, 0.4))
 	local sign = newPart(Vector3.new(3, 1, 1.4), CFrame.new(), YELLOW, Enum.Material.Neon)
 	weldToChassis(sign, CFrame.new(0, 6.4, 0))
 
@@ -211,7 +221,7 @@ RunService.Heartbeat:Connect(function()
 		end
 		flat = flat.Unit
 
-		local speed = throttle * Config.Cab.MaxSpeed
+		local speed = throttle * entry.maxSpeed
 		entry.linVel.PlaneVelocity = Vector2.new(flat.X * speed, flat.Z * speed)
 
 		local fwdSpeed = chassis.AssemblyLinearVelocity:Dot(flat)

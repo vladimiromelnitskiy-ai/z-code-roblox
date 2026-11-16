@@ -17,6 +17,14 @@ local hired = Instance.new("RemoteEvent")
 hired.Name = "Hired"
 hired.Parent = remotes
 
+local depotMenu = Instance.new("RemoteEvent")
+depotMenu.Name = "DepotMenu"
+depotMenu.Parent = remotes
+
+local hireChoice = Instance.new("RemoteEvent")
+hireChoice.Name = "HireChoice"
+hireChoice.Parent = remotes
+
 local City = require(script:WaitForChild("City"))
 local NPC = require(script:WaitForChild("NPC"))
 local TaxiDepot = require(script:WaitForChild("TaxiDepot"))
@@ -86,7 +94,7 @@ else
 end
 
 table.insert(statusLines, "Таксопарк: " .. (depotOk and "OK" or ("ОШИБКА " .. tostring(depotErr))))
-table.insert(statusLines, "Найм: E у стойки/вывески депо")
+table.insert(statusLines, "Найм: меню у стойки депо, выбор машины")
 
 do
 	local board = Instance.new("Part")

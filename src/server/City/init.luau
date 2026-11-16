@@ -36,7 +36,7 @@ local COLORS = {
 	Glass = Color3.fromRGB(105, 135, 160),
 	Stone = Color3.fromRGB(196, 192, 182),
 	StoneDark = Color3.fromRGB(150, 146, 138),
-	Sidewalk = Color3.fromRGB(168, 164, 156),
+	Sidewalk = Color3.fromRGB(112, 109, 103),
 	Cobble = Color3.fromRGB(140, 136, 128),
 	Roof = Color3.fromRGB(90, 70, 60),
 	Dark = Color3.fromRGB(40, 40, 44),
@@ -822,7 +822,19 @@ end
 local function buildCenter()
 	local plazaX, plazaZ = 75, -220
 
-	box(plazaX, 0.12, plazaZ, 130, 0.24, 80, COLORS.Plaza, Enum.Material.Concrete)
+	-- Площадь как дорожное полотно (асфальт + разметка), а не серая плита
+	local plaza = box(plazaX, 0.12, plazaZ, 130, 0.24, 80, COLORS.Asphalt, Enum.Material.Asphalt)
+	plaza.CanTouch = false
+	paintLine(plazaX, 0.28, plazaZ, 0.6, 70)
+	for _, dx in { -20, -12, -4, 4, 12, 20 } do
+		local stripe = part(
+			Vector3.new(1.8, 0.06, 8),
+			CFrame.new(plazaX + dx * 1.8, 0.26, plazaZ - 34),
+			COLORS.Line,
+			Enum.Material.SmoothPlastic
+		)
+		stripe.CanCollide = false
+	end
 	buildTownHall()
 
 	local fx, fz = plazaX, plazaZ + 8

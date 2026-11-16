@@ -227,56 +227,59 @@ local function buildParking()
 		end
 	end
 
-	-- Кэбы на местах (лицом к югу, носом к выезду)
-	for _, spotX in P.SpotX do
-		local cab = Cab.build(CFrame.new(spotX, 0.32, P.SpotZ))
+	-- Витринные кэбы: по одному каждого варианта + запасной классический
+	for i, spotX in P.SpotX do
+		local variant = Config.Cab.Variants[i] or Config.Cab.Variants[1]
+		local cab = Cab.build(CFrame.new(spotX, 0.32, P.SpotZ), variant)
+		cab:SetAttribute("Variant", variant.Id)
 		table.insert(parkedCabs, cab)
 	end
 end
 
-local function hirePlayer(player: Player)
-	if inCutscene[player] then
-		return
-	end
-
-	-- первый кэб со свободным сиденьем
-	local cab, seat
-	for _, c in parkedCabs do
-		local s = Cab.getSeat(c)
-		if s and not s.Occupant then
-			cab, seat = c, s
+local function hireIntoVariant(player: Player, variantId: string)
+	local variant
+	for _, v in Config.Cab.Variants do
+		if v.Id == variantId then
+			variant = v
 			break
 		end
 	end
-	if not cab or not seat then
+	if not variant then
 		return
 	end
 
-	-- Мгновенный найм: без катсцен, сразу за руль
+	-- Витринный кэб варианта, если свободен; иначе спавним новый
+	local target: Model? = nil
+	for _, cab in parkedCabs do
+		local tag = cab:GetAttribute("Variant")
+		local seat = Cab.getSeat(cab)
+		if tag == variant.Id and seat and not seat.Occupant then
+			target = cab
+			break
+		end
+	end
+	if not target then
+		local P = Config.Depot.Parking
+		target = Cab.build(CFrame.new(P.SpotX[#P.SpotX] + 15, 0.32, P.SpotZ), variant)
+		target:SetAttribute("Variant", variant.Id)
+		table.insert(parkedCabs, target)
+	end
+
+	local seat = Cab.getSeat(target)
 	local character = player.Character
-	if not character then
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not seat or not humanoid or humanoid.Health <= 0 then
 		return
 	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.Health <= 0 then
-		return
-	end
-
-	inCutscene[player] = true
-	task.delay(1, function()
-		inCutscene[player] = nil
-	end)
-
 	if seat.Occupant and seat.Occupant.Parent ~= character then
-		return -- место занято другим игроком
+		return
 	end
 	character:PivotTo(seat.CFrame * CFrame.new(0, 3, 0))
 	humanoid.Sit = true
 	seat:Sit(humanoid)
 
-	-- Видимое подтверждение найма
-	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-	local hired = remotes and remotes:FindFirstChild("Hired")
+	local remotesFolder = ReplicatedStorage:FindFirstChild("Remotes")
+	local hired = remotesFolder and remotesFolder:FindFirstChild("Hired")
 	if hired and hired:IsA("RemoteEvent") then
 		hired:FireClient(player)
 	end
@@ -294,32 +297,43 @@ function TaxiDepot.Start()
 	buildBuilding()
 	buildParking()
 
-	local function hirePrompt(parent: Instance, objectText: string)
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Устроиться на работу"
-		prompt.ObjectText = objectText
-		prompt.HoldDuration = 0.4
-		prompt.MaxActivationDistance = 20
-		prompt.RequiresLineOfSight = false
-		prompt.Parent = parent
-		prompt.Triggered:Connect(function(player)
-			local ok, err = pcall(hirePlayer, player)
-			if not ok then
-				warn("[TaxiDepot] hire error: " .. tostring(err))
-			end
-		end)
-	end
+	-- Меню найма: автоматически открывается у стойки, выбор машины — на клиенте
+	local remotesFolder = ReplicatedStorage:WaitForChild("Remotes")
+	local menuRemote = remotesFolder:WaitForChild("DepotMenu")
+	local choiceRemote = remotesFolder:WaitForChild("HireChoice")
 
-	-- Три точки найма: администратор, стойка внутри и вывеска у входа
-	if clerkPart then
-		hirePrompt(clerkPart, "Администратор")
-	end
-	if deskTopPart then
-		hirePrompt(deskTopPart, "Стойка регистрации")
-	end
-	if entranceSignPart then
-		hirePrompt(entranceSignPart, "Вход в таксопарк")
-	end
+	choiceRemote.OnServerEvent:Connect(function(player, variantId)
+		if typeof(variantId) ~= "string" then
+			return
+		end
+		local ok, err = pcall(hireIntoVariant, player, variantId)
+		if not ok then
+			warn("[TaxiDepot] hire error: " .. tostring(err))
+		end
+	end)
+
+	local openFor: { [Player]: boolean } = {}
+	task.spawn(function()
+		while true do
+			task.wait(0.4)
+			for _, player in Players:GetPlayers() do
+				local character = player.Character
+				local root = character and character:FindFirstChild("HumanoidRootPart")
+				local inRange = false
+				if root and root:IsA("BasePart") then
+					local d = (root.Position - Vector3.new(Config.Depot.Desk.X, root.Position.Y, Config.Depot.Desk.Z)).Magnitude
+					inRange = d < 14
+				end
+				if inRange and not openFor[player] then
+					openFor[player] = true
+					menuRemote:FireClient(player, true)
+				elseif not inRange and openFor[player] then
+					openFor[player] = nil
+					menuRemote:FireClient(player, false)
+				end
+			end
+		end
+	end)
 end
 
 return TaxiDepot

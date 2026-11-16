@@ -13,6 +13,8 @@ local NPC = {}
 
 local npcFolder
 
+local r6walkAnims: { { humanoid: Humanoid, shoulders: { Motor6D? }, hips: { Motor6D? }, phase: number } } = {}
+
 local SKIN = {
 	Color3.fromRGB(255, 220, 185),
 	Color3.fromRGB(240, 195, 160),
@@ -164,6 +166,7 @@ function NPC.makeHuman(
 		warn("[NPC] R15 create failed, using R6 fallback: " .. tostring(r15result))
 		rig = buildR6(skin, shirt, pants)
 	end
+	local isR6 = not r15ok
 	if not rig then
 		rig = buildR6(skin, shirt, pants)
 	end
@@ -272,6 +275,32 @@ function NPC.makeHuman(
 
 	rig:PivotTo(CFrame.new(pos.X, pos.Y + 3, pos.Z) * CFrame.Angles(0, yaw, 0))
 	rig.Parent = npcFolder
+
+	-- Для R6: процедурная походка (махи руками и ногами через моторы)
+	if isR6 then
+		local function motorOf(name: string): Motor6D?
+			local m = rig:FindFirstChild(name, true)
+			return (m and m:IsA("Motor6D") and m) or nil
+		end
+		local shoulders = { motorOf("Left Shoulder"), motorOf("Right Shoulder") }
+		local hips = { motorOf("Left Hip"), motorOf("Right Hip") }
+		for _, m in shoulders do
+			if m then
+				m.MaxVelocity = 0.35
+			end
+		end
+		for _, m in hips do
+			if m then
+				m.MaxVelocity = 0.35
+			end
+		end
+		table.insert(r6walkAnims, {
+			humanoid = humanoid,
+			shoulders = shoulders,
+			hips = hips,
+			phase = rng:NextNumber(0, math.pi * 2),
+		})
+	end
 	return rig, humanoid
 end
 
@@ -676,6 +705,25 @@ function NPC.Start()
 		end
 		local step = acc
 		acc = 0
+		for _, anim in r6walkAnims do
+			local moving = anim.humanoid.MoveDirection.Magnitude > 0.1
+			if moving then
+				anim.phase += step * math.max(anim.humanoid.WalkSpeed, 6) * 1.5
+			end
+			local swing = moving and math.rad(30) * math.sin(anim.phase) or 0
+			if anim.shoulders[1] then
+				anim.shoulders[1].DesiredAngle = swing
+			end
+			if anim.shoulders[2] then
+				anim.shoulders[2].DesiredAngle = -swing
+			end
+			if anim.hips[1] then
+				anim.hips[1].DesiredAngle = -swing
+			end
+			if anim.hips[2] then
+				anim.hips[2].DesiredAngle = swing
+			end
+		end
 		for _, dog in dogs do
 			updateDog(dog, step)
 		end

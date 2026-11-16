@@ -84,6 +84,31 @@ Config.Cab = {
 	MaxSpeed = 45,
 	Torque = 20000,
 	TurnSpeed = 30,
+
+	-- Варианты кэбов для меню найма
+	Variants = {
+		{
+			Id = "classic",
+			Name = "Классический кэб",
+			Desc = "Настоящий лондонский чёрный кэб",
+			Color = { 24, 24, 26 },
+			MaxSpeed = 45,
+		},
+		{
+			Id = "comfort",
+			Name = "Кэб «Комфорт»",
+			Desc = "Тёмно-синий, мягче ход, шире салон",
+			Color = { 35, 48, 70 },
+			MaxSpeed = 40,
+		},
+		{
+			Id = "sport",
+			Name = "Кэб «Спорт»",
+			Desc = "Красный, быстрый, для лихачей",
+			Color = { 150, 40, 40 },
+			MaxSpeed = 55,
+		},
+	},
 }
 
 Config.NPC = {
