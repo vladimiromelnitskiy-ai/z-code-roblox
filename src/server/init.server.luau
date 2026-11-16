@@ -133,6 +133,28 @@ do
 		label.Parent = list
 	end
 
+	-- Живая строка проверки ходьбы NPC (обновится сама через 12 секунд)
+	local walkLabel = Instance.new("TextLabel")
+	walkLabel.Size = UDim2.new(1, 0, 0, 44)
+	walkLabel.BackgroundTransparency = 1
+	walkLabel.Text = "NPC ходят: проверка..."
+	walkLabel.TextScaled = true
+	walkLabel.Font = Enum.Font.GothamBold
+	walkLabel.TextColor3 = Color3.fromRGB(230, 232, 236)
+	walkLabel.TextXAlignment = Enum.TextXAlignment.Left
+	walkLabel.Parent = list
+
+	task.delay(12, function()
+		local okStats, moving, total = pcall(NPC.WalkingStats)
+		if okStats then
+			walkLabel.Text = ("NPC ходят: %d из %d"):format(moving, total)
+			walkLabel.TextColor3 = (moving > 0) and Color3.fromRGB(120, 220, 130) or Color3.fromRGB(255, 120, 120)
+		else
+			walkLabel.Text = "NPC ходят: стат. ошибка"
+			walkLabel.TextColor3 = Color3.fromRGB(255, 120, 120)
+		end
+	end)
+
 	gui.Parent = board
 	board.Parent = workspace
 end

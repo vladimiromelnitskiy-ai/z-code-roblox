@@ -321,8 +321,13 @@ function TaxiDepot.Start()
 				local root = character and character:FindFirstChild("HumanoidRootPart")
 				local inRange = false
 				if root and root:IsA("BasePart") then
-					local d = (root.Position - Vector3.new(Config.Depot.Desk.X, root.Position.Y, Config.Depot.Desk.Z)).Magnitude
-					inRange = d < 14
+					-- от центра здания депо: вход, стойка и край парковки
+					local d = (root.Position - Vector3.new(
+						Config.Depot.BuildingCenter.X,
+						root.Position.Y,
+						Config.Depot.BuildingCenter.Z
+					)).Magnitude
+					inRange = d < 30
 				end
 				if inRange and not openFor[player] then
 					openFor[player] = true

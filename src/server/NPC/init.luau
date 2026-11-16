@@ -263,6 +263,9 @@ function NPC.makeHuman(
 
 	local humanoid = rig:FindFirstChildOfClass("Humanoid")
 	humanoid.WalkSpeed = walkSpeed or rng:NextNumber(Config.NPC.WalkSpeed[1], Config.NPC.WalkSpeed[2])
+	if not isR6 and humanoid.HipHeight < 1 then
+		humanoid.HipHeight = 2.9 -- известная болячка серверных R15: без этого ноги в земле
+	end
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.BreakJointsOnDeath = false
@@ -394,14 +397,20 @@ end
 
 -- === ХОДЬБА (MoveTo по маршруту с анимацией бега) ===
 
+local walkerRoots: { { model: Model, humanoid: Humanoid } } = {}
+
 local function startWalker(rig: Model, humanoid: Humanoid, points: { Vector3 }, pingPong: boolean)
 	local runTrack = loadTrack(humanoid, ANIM_RUN)
+	local idleTrack = loadTrack(humanoid, ANIM_IDLE)
 	local seg, forward = 1, true
+	table.insert(walkerRoots, { model = rig, humanoid = humanoid })
 
 	task.spawn(function()
 		while rig.Parent do
 			local target = points[seg]
-			humanoid:MoveTo(target, 60)
+			local root = rig:FindFirstChild("HumanoidRootPart")
+			local dist = root and root:IsA("BasePart") and (root.Position - target).Magnitude or 50
+			humanoid:MoveTo(target, math.max(4, math.ceil(dist / math.max(humanoid.WalkSpeed, 4)) + 4))
 			if runTrack then
 				runTrack:Play(0.2)
 			end
@@ -410,11 +419,17 @@ local function startWalker(rig: Model, humanoid: Humanoid, points: { Vector3 }, 
 				runTrack:Stop(0.2)
 			end
 
-			-- иногда пауза осмотреться
+			-- пауза осмотреться: живая idle-поза, а не замирание
+			if idleTrack then
+				idleTrack:Play(0.3)
+			end
 			if rng:NextNumber() < 0.35 then
 				task.wait(rng:NextNumber(1, 3))
 			else
 				task.wait(0.1)
+			end
+			if idleTrack then
+				idleTrack:Stop(0.3)
 			end
 
 			if pingPong then
@@ -603,6 +618,20 @@ local function updateBus(bus: Bus, dt: number)
 end
 
 -- === ЗАПУСК ===
+
+-- Для статус-табло: сколько ходоков реально движется
+function NPC.WalkingStats(): (number, number)
+	local moving, total = 0, 0
+	for _, w in walkerRoots do
+		if w.model.Parent then
+			total += 1
+			if w.humanoid.MoveDirection.Magnitude > 0.05 then
+				moving += 1
+			end
+		end
+	end
+	return moving, total
+end
 
 function NPC.Start()
 	if npcFolder then
