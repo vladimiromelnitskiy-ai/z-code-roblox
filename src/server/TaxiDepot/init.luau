@@ -137,6 +137,7 @@ local function buildBuilding()
 	)
 	entranceSignPart = sign
 	surfaceText(sign, "T A X I   D E P O T", Enum.NormalId.Front, Color3.fromRGB(250, 200, 40))
+	surfaceText(sign, "T A X I   D E P O T", Enum.NormalId.Back, Color3.fromRGB(250, 200, 40))
 
 	-- Постер внутри: наём водителей
 	local poster = box(cx - 10, floorTop + 5, cz - d / 2 + 0.65, 5, 3.4, 0.15, Color3.fromRGB(240, 234, 220))

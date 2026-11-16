@@ -254,13 +254,11 @@ local function buildRoads()
 	box(C.BridgeX, 0.05, (southFrom + southTo) / 2, w, 0.4, southTo - southFrom, COLORS.Asphalt, Enum.Material.Asphalt)
 	dashLine(C.BridgeX, southFrom, southTo)
 
-	-- Горизонтальные дороги — сегментами между вертикальными (та же высота)
+	-- Горизонтальные дороги — сплошное общее полотно (базой, верх 0.24),
+	-- вертикальные ложатся сверху (верх 0.25): никаких стыков и провалов
 	for _, z in C.HorizontalRoadsZ do
-		local segs = freeSegments(C.VerticalRoadsX, -half, half, 12)
-		for _, s in segs do
-			box((s[1] + s[2]) / 2, 0.05, z, s[2] - s[1], 0.4, w, COLORS.Asphalt, Enum.Material.Asphalt)
-			paintLine((s[1] + s[2]) / 2, 0.31, z, s[2] - s[1], 0.6)
-		end
+		box(0, 0.05, z, C.MapSize, 0.38, w, COLORS.Asphalt, Enum.Material.Asphalt)
+		paintLine(0, 0.31, z, C.MapSize, 0.6)
 	end
 end
 
@@ -503,19 +501,37 @@ local function terraceRow(x0: number, zBack: number, count: number, facesSouth: 
 		return p
 	end
 
+	-- Георгианский таунхаус: 4 этажа, штукатурный фасад, парапет
+	local stucco = Color3.fromRGB(214, 206, 190)
 	local brick = BRICKS[rng:NextInteger(1, #BRICKS)]
-	mpart(Vector3.new(totalW, 9, hd), CFrame.new(x0 + totalW / 2, 4.5, zc), brick, Enum.Material.Brick)
+	local H = 15
+	mpart(Vector3.new(totalW, 4, hd), CFrame.new(x0 + totalW / 2, 2, zc), brick, Enum.Material.Brick) -- цоколь
 	mpart(
-		Vector3.new(totalW + 0.8, 0.9, hd + 0.8),
-		CFrame.new(x0 + totalW / 2, 9.4, zc),
+		Vector3.new(totalW, H - 4, hd),
+		CFrame.new(x0 + totalW / 2, 4 + (H - 4) / 2, zc),
+		stucco,
+		Enum.Material.SmoothPlastic
+	)
+	-- Межэтажные тяги (band courses)
+	for _, bandY in { 4, 7.6, 11.2 } do
+		mpart(
+			Vector3.new(totalW + 0.3, 0.35, hd + 0.3),
+			CFrame.new(x0 + totalW / 2, bandY, zc),
+			COLORS.Stone,
+			Enum.Material.Concrete
+		)
+	end
+	-- Венчающий карниз и парапет
+	mpart(
+		Vector3.new(totalW + 1.2, 0.8, hd + 1.2),
+		CFrame.new(x0 + totalW / 2, H + 0.4, zc),
 		COLORS.Stone,
 		Enum.Material.Concrete
 	)
 	mpart(
-		Vector3.new(totalW + 0.8, 0.4, hd + 1.6),
-		CFrame.new(x0 + totalW / 2, 9.9, zc),
-		COLORS.Roof,
-		Enum.Material.Slate
+		Vector3.new(totalW + 1.2, 1.1, 0.5),
+		CFrame.new(x0 + totalW / 2, H + 1.3, zc + frontSign * (hd / 2 + 0.4)),
+		stucco
 	)
 
 	local front = zc + frontSign * (hd / 2 + 0.05)
@@ -523,63 +539,86 @@ local function terraceRow(x0: number, zBack: number, count: number, facesSouth: 
 	for i = 0, count - 1 do
 		local hx = x0 + hw / 2 + i * hw
 
+		-- Парадная дверь с фрамугой-полукругом и портиком
 		local doorColor = DOOR_COLORS[rng:NextInteger(1, #DOOR_COLORS)]
-		mpart(Vector3.new(3.2, 5.4, 0.35), CFrame.new(hx - hw * 0.28, 2.7, front + frontSign * 0.12), COLORS.White)
-		mpart(Vector3.new(2.4, 4.8, 0.3), CFrame.new(hx - hw * 0.28, 2.4, front + frontSign * 0.26), doorColor)
+		mpart(Vector3.new(3.6, 6.2, 0.35), CFrame.new(hx - hw * 0.28, 3.4, front + frontSign * 0.12), COLORS.White)
+		mpart(Vector3.new(2.6, 5.2, 0.3), CFrame.new(hx - hw * 0.28, 2.9, front + frontSign * 0.26), doorColor)
+		local fanlight = part(
+			Vector3.new(0.4, 3, 3),
+			CFrame.new(hx - hw * 0.28, 6.9, front + frontSign * 0.16) * CFrame.Angles(0, math.rad(90), 0),
+			COLORS.Glass,
+			Enum.Material.Glass
+		)
+		fanlight.Shape = Enum.PartType.Cylinder
+		fanlight.Parent = model
+		fanlight.Transparency = 0.3
 		mpart(
-			Vector3.new(2.8, 0.5, 1.6),
-			CFrame.new(hx - hw * 0.28, 0.35, front + frontSign * 0.9),
+			Vector3.new(3, 0.5, 2),
+			CFrame.new(hx - hw * 0.28, 0.35, front + frontSign * 1),
 			COLORS.Stone,
 			Enum.Material.Concrete
 		)
+		-- Пилястры у двери
+		for _, dx in { -2.2, 2.2 } do
+			mpart(
+				Vector3.new(0.7, 6.4, 0.4),
+				CFrame.new(hx - hw * 0.28 + dx, 3.5, front + frontSign * 0.18),
+				COLORS.White
+			)
+		end
 		mpart(
 			Vector3.new(0.5, 0.7, 0.5),
-			CFrame.new(hx - hw * 0.28 + 2.2, 4.6, front + frontSign * 0.3),
+			CFrame.new(hx - hw * 0.28 + 2.6, 5, front + frontSign * 0.35),
 			COLORS.Lamp,
 			Enum.Material.Neon
 		)
 
+		-- Окна-сэши: 3 этажа по два + цокольное
 		local function sashWindow(wx: number, wy: number)
-			mpart(Vector3.new(3.4, 3.4, 0.3), CFrame.new(wx, wy, front + frontSign * 0.1), COLORS.White)
+			mpart(Vector3.new(3.2, 3.6, 0.3), CFrame.new(wx, wy, front + frontSign * 0.1), COLORS.White)
 			local g = mpart(
-				Vector3.new(2.8, 2.8, 0.28),
+				Vector3.new(2.6, 3, 0.28),
 				CFrame.new(wx, wy, front + frontSign * 0.16),
 				COLORS.Glass,
 				Enum.Material.Glass
 			)
-			g.Transparency = 0.35
-			mpart(Vector3.new(0.3, 2.8, 0.32), CFrame.new(wx, wy, front + frontSign * 0.2), COLORS.White)
-		end
-		sashWindow(hx + hw * 0.16, 2.6)
-		sashWindow(hx - hw * 0.22, 6.8)
-		sashWindow(hx + hw * 0.22, 6.8)
-
-		-- Ящики с цветами под верхними окнами
-		for _, wx in { hx - hw * 0.22, hx + hw * 0.22 } do
+			g.Transparency = 0.4
+			mpart(Vector3.new(0.26, 3, 0.32), CFrame.new(wx, wy, front + frontSign * 0.2), COLORS.White)
+			-- подоконник
 			mpart(
-				Vector3.new(2.6, 0.5, 0.7),
-				CFrame.new(wx, 4.95, front + frontSign * 0.45),
-				Color3.fromRGB(110, 80, 55),
-				Enum.Material.Wood
+				Vector3.new(3.6, 0.3, 0.6),
+				CFrame.new(wx, wy - 1.95, front + frontSign * 0.22),
+				COLORS.Stone,
+				Enum.Material.Concrete
 			)
-			ball(wx - 0.7, 5.4, front + frontSign * 0.45, 0.7, FLOWERS[rng:NextInteger(1, #FLOWERS)])
-			ball(wx + 0.7, 5.4, front + frontSign * 0.45, 0.7, FLOWERS[rng:NextInteger(1, #FLOWERS)])
 		end
+		for _, wy in { 5.8, 9.2, 12.6 } do
+			sashWindow(hx - hw * 0.2, wy)
+			sashWindow(hx + hw * 0.2, wy)
+		end
+		sashWindow(hx + hw * 0.16, 2.2)
 
-		mpart(
-			Vector3.new(hw - 0.5, 0.4, 0.5),
-			CFrame.new(hx, 4.6, front + frontSign * 0.15),
-			COLORS.Stone,
-			Enum.Material.Concrete
+		-- Кованая ограда перед домом
+		for _, fx in { hx - 5, hx, hx + 5 } do
+			local rail =
+				pole(fx, 0.85, front + frontSign * 2.6, 1.3, 0.18, Color3.fromRGB(35, 35, 38), Enum.Material.Metal)
+			rail.Parent = model
+		end
+		local railTop = mpart(
+			Vector3.new(hw - 1, 0.18, 0.18),
+			CFrame.new(hx, 1.5, front + frontSign * 2.6),
+			Color3.fromRGB(35, 35, 38),
+			Enum.Material.Metal
 		)
+		railTop.CanCollide = false
 	end
 
 	-- Трубы по швам домов
 	for i = 0, count - 1 do
 		if i % 2 == 0 then
 			local cx = x0 + i * hw
-			mpart(Vector3.new(1.6, 2.6, 1.6), CFrame.new(cx, 11.2, zc), brick, Enum.Material.Brick)
-			local pot = pole(cx, 13, zc, 1.6, 1, COLORS.Roof, Enum.Material.Slate)
+			mpart(Vector3.new(1.6, 3.4, 1.6), CFrame.new(cx, H + 1.8, zc), brick, Enum.Material.Brick)
+			local pot = pole(cx, H + 3.6, zc, 1.8, 1, COLORS.Roof, Enum.Material.Slate)
 			pot.Parent = model
 		end
 	end
@@ -630,6 +669,7 @@ local function buildShops()
 
 		local fascia = part(Vector3.new(sw - 0.6, 1.8, 0.4), CFrame.new(cx, 7.6, front + 0.2), shop.color)
 		surfaceText(fascia, shop.name, Enum.NormalId.Front)
+		surfaceText(fascia, shop.name, Enum.NormalId.Back)
 
 		part(Vector3.new(sw - 2.4, 4, 0.3), CFrame.new(cx, 3.4, front + 0.1), COLORS.White)
 		local g =
@@ -1163,35 +1203,172 @@ local function buildTrafficLights()
 	end
 end
 
+-- Припаркованные машины: физическая сборка, рабочие (можно сесть и ехать WASD),
+-- пустые — закреплены (не проваливаются и не тратят физику)
+local carRegistry: { { chassis: Part, seat: VehicleSeat, linVel: LinearVelocity, angVel: AngularVelocityConstraint } } =
+	{}
+
+local function carDriveLoop()
+	RunService.Heartbeat:Connect(function()
+		for _, entry in carRegistry do
+			local chassis, seat = entry.chassis, entry.seat
+			local fwd = chassis.CFrame.LookVector
+			local flat = Vector3.new(fwd.X, 0, fwd.Z)
+			if flat.Magnitude < 0.01 then
+				continue
+			end
+			flat = flat.Unit
+			local speed = seat.Throttle * 32
+			entry.linVel.PlaneVelocity = Vector2.new(flat.X * speed, flat.Z * speed)
+			local fwdSpeed = chassis.AssemblyLinearVelocity:Dot(flat)
+			local turnRate = math.rad(28) * math.min(1, math.abs(fwdSpeed) / 12)
+			if fwdSpeed < -0.5 then
+				turnRate = -turnRate
+			end
+			entry.angVel.AngularVelocity = Vector3.new(0, -seat.Steer * turnRate, 0)
+		end
+	end)
+end
+local carLoopStarted = false
+
 local function parkedCar(x: number, z: number, yawDeg: number)
-	local model = newModel("ParkedCar")
-	local cf = CFrame.new(x, 0.32, z) * CFrame.Angles(0, math.rad(yawDeg), 0) -- над асфальтом, не в земле
+	local model = newModel("Car")
+	local cf = CFrame.new(x, 0.32, z) * CFrame.Angles(0, math.rad(yawDeg), 0)
 	local color = CAR_COLORS[rng:NextInteger(1, #CAR_COLORS)]
 
-	local function mpart(size: Vector3, offset: CFrame, material: Enum.Material?): Part
-		local p = part(size, cf:ToWorldSpace(offset), color, material)
+	local chassis = Instance.new("Part")
+	chassis.Size = Vector3.new(8, 2.2, 15)
+	chassis.CFrame = cf * CFrame.new(0, 1.8, 0)
+	chassis.Color = color
+	chassis.Anchored = true -- пока никто не сидит
+	chassis.CustomPhysicalProperties = PhysicalProperties.new(2.5, 0.5, 0.3)
+	chassis.Parent = model
+	model.PrimaryPart = chassis
+
+	local function weldPart(size: Vector3, offset: CFrame, partColor: Color3, material: Enum.Material?): Part
+		local p = Instance.new("Part")
+		p.Size = size
+		p.CFrame = cf:ToWorldSpace(offset)
+		p.Color = partColor
+		p.Material = material or Enum.Material.SmoothPlastic
 		p.Parent = model
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = chassis
+		weld.Part1 = p
+		weld.Parent = p
 		return p
 	end
 
-	mpart(Vector3.new(8, 2.2, 15), CFrame.new(0, 1.8, 0))
-	mpart(Vector3.new(6.8, 1.8, 7), CFrame.new(0, 3.6, -0.5), Enum.Material.Glass).Transparency = 0.35
+	local cabin = weldPart(Vector3.new(6.8, 1.8, 7), CFrame.new(0, 3.6, -0.5), color, Enum.Material.Glass)
+	cabin.Transparency = 0.35
+
+	-- Колёса декоративные
 	for _, w in { { -4, -5 }, { 4, -5 }, { -4, 5 }, { 4, 5 } } do
-		local wc = cf:ToWorldSpace(CFrame.new(w[1], 1.1, w[2]) * CFrame.Angles(0, 0, math.rad(90)))
-		local wheel = part(Vector3.new(0.7, 2, 2), wc, Color3.fromRGB(28, 28, 30))
-		wheel.Parent = model
+		local wheel = Instance.new("Part")
+		wheel.Size = Vector3.new(0.7, 2, 2)
+		wheel.CFrame = cf * CFrame.new(w[1], 1.1, w[2]) * CFrame.Angles(0, 0, math.rad(90))
+		wheel.Color = Color3.fromRGB(28, 28, 30)
 		wheel.CanCollide = false
+		wheel.Parent = model
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = chassis
+		weld.Part1 = wheel
+		weld.Parent = wheel
 	end
-	local hl = part(
-		Vector3.new(1.2, 0.5, 0.3),
-		cf * CFrame.new(-2.6, 2, -7.6),
-		Color3.fromRGB(255, 245, 210),
-		Enum.Material.Neon
-	)
-	hl.Parent = model
-	local hr = hl:Clone()
-	hr.CFrame = cf * CFrame.new(2.6, 2, -7.6)
-	hr.Parent = model
+
+	weldPart(Vector3.new(1.2, 0.5, 0.3), CFrame.new(-2.6, 2, -7.6), Color3.fromRGB(255, 245, 210), Enum.Material.Neon)
+	weldPart(Vector3.new(1.2, 0.5, 0.3), CFrame.new(2.6, 2, -7.6), Color3.fromRGB(255, 245, 210), Enum.Material.Neon)
+
+	-- Сиденье и аркадный драйвер (как у кэбов)
+	local seat = Instance.new("VehicleSeat")
+	seat.Size = Vector3.new(2.4, 0.6, 2.4)
+	seat.CFrame = cf * CFrame.new(-1.5, 3.1, 0.5)
+	seat.Color = Color3.fromRGB(60, 60, 64)
+	seat.Material = Enum.Material.Fabric
+	seat.MaxSpeed = 0
+	seat.Torque = 0
+	seat.TurnSpeed = 0
+	seat.HeadsUpDisplay = false
+	seat.Parent = model
+	local seatWeld = Instance.new("WeldConstraint")
+	seatWeld.Part0 = chassis
+	seatWeld.Part1 = seat
+	seatWeld.Parent = seat
+
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = chassis
+	local linVel = Instance.new("LinearVelocity")
+	linVel.Attachment0 = attachment
+	linVel.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	linVel.RelativeTo = Enum.ActuatorRelativeTo.World
+	linVel.PrimaryTangentAxis = Enum.NormalId.X
+	linVel.SecondaryTangentAxis = Enum.NormalId.Z
+	linVel.MaxForce = 50000
+	linVel.PlaneVelocity = Vector2.zero
+	linVel.Enabled = false
+	linVel.Parent = chassis
+	local angVel = Instance.new("AngularVelocityConstraint")
+	angVel.Attachment0 = attachment
+	angVel.RelativeTo = Enum.ActuatorRelativeTo.World
+	angVel.MaxTorque = 35000
+	angVel.AngularVelocity = Vector3.zero
+	angVel.Enabled = false
+	angVel.Parent = chassis
+
+	local entry = { chassis = chassis, seat = seat, linVel = linVel, angVel = angVel }
+
+	-- Сесть за руль по кнопке E
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Сесть за руль"
+	prompt.ObjectText = "Личная машина"
+	prompt.HoldDuration = 0.2
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = seat
+	prompt.Triggered:Connect(function(player)
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not humanoid or humanoid.Health <= 0 or seat.Occupant then
+			return
+		end
+		character:PivotTo(seat.CFrame * CFrame.new(0, 3, 0))
+		humanoid.Sit = true
+		seat:Sit(humanoid)
+	end)
+
+	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		local occupant = seat.Occupant
+		if occupant then
+			local player = game:GetService("Players"):GetPlayerFromCharacter(occupant.Parent)
+			if player then
+				chassis.Anchored = false
+				pcall(function()
+					chassis:SetNetworkOwner(player)
+				end)
+				linVel.Enabled = true
+				angVel.Enabled = true
+				table.insert(carRegistry, entry)
+				if not carLoopStarted then
+					carLoopStarted = true
+					carDriveLoop()
+				end
+			end
+		else
+			linVel.Enabled = false
+			angVel.Enabled = false
+			local index = table.find(carRegistry, entry)
+			if index then
+				table.remove(carRegistry, index)
+			end
+			chassis.AssemblyLinearVelocity = Vector3.zero
+			chassis.AssemblyAngularVelocity = Vector3.zero
+			task.delay(1, function()
+				if not seat.Occupant and not chassis.Anchored then
+					chassis.Anchored = true
+				end
+			end)
+		end
+	end)
 end
 
 local function buildParkedCars()

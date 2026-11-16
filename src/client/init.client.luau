@@ -47,9 +47,13 @@ local function buildMenu()
 	local shade = Instance.new("Frame")
 	shade.Size = UDim2.fromScale(1, 1)
 	shade.BackgroundColor3 = DARK
-	shade.BackgroundTransparency = 0.12
+	shade.BackgroundTransparency = 0 -- плотный, полный цвет
 	shade.BorderSizePixel = 0
 	shade.Parent = gui
+	local shadeGradient = Instance.new("UIGradient")
+	shadeGradient.Rotation = 90
+	shadeGradient.Color = ColorSequence.new(Color3.fromRGB(24, 28, 40), Color3.fromRGB(10, 12, 18))
+	shadeGradient.Parent = shade
 
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.fromOffset(0, 90)
