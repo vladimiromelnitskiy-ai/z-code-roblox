@@ -258,7 +258,7 @@ local function buildBridge()
 	local zc = (C.River.Near + C.River.Far) / 2
 
 	box(C.BridgeX, 0.05, zc, C.BridgeWidth, 0.5, deckLen, COLORS.Asphalt, Enum.Material.Asphalt)
-	neonLine(C.BridgeX, 0.36, zc, 0.6, deckLen)
+	paintLine(C.BridgeX, 0.36, zc, 0.6, deckLen)
 
 	local railX = C.BridgeWidth / 2 - 0.6
 	box(C.BridgeX - railX, 1.8, zc, 0.8, 3, deckLen, COLORS.StoneDark, Enum.Material.Concrete)
