@@ -1,17 +1,12 @@
 --!strict
 -- Server entry point (ServerScriptService.Server)
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = require(ReplicatedStorage:WaitForChild("Shared"))
 
--- Ремоуты (до старта модулей)
-local remotes = Instance.new("Folder")
-remotes.Name = "Remotes"
-remotes.Parent = ReplicatedStorage
-
-local hired = Instance.new("RemoteEvent")
-hired.Name = "Hired"
-hired.Parent = remotes
+-- Быстрый респавн вместо пяти секунд ожидания
+Players.RespawnTime = 2
 
 local City = require(script:WaitForChild("City"))
 local NPC = require(script:WaitForChild("NPC"))

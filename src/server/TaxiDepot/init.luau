@@ -10,7 +10,6 @@ local NPC = require(script.Parent:WaitForChild("NPC"))
 local TaxiDepot = {}
 
 local depotModel
-local hiredRemote
 local parkedCabs: { Model } = {}
 local inCutscene: { [Player]: boolean } = {}
 local deskTopPart: Part? = nil
@@ -247,28 +246,27 @@ local function hirePlayer(player: Player)
 		return
 	end
 
-	inCutscene[player] = true
-	hiredRemote:FireClient(player)
+	-- Мгновенный найм: без катсцен, сразу за руль
+	local character = player.Character
+	if not character then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
 
-	-- Страховка: даже если клиент не отвечает, телепортируем по таймеру
-	task.delay(Config.Cutscene.Duration, function()
+	inCutscene[player] = true
+	task.delay(1, function()
 		inCutscene[player] = nil
-		local character = player.Character
-		if not character then
-			return
-		end
-		local humanoid = character:FindFirstChildOfClass("Humanoid")
-		local hrp = character:FindFirstChild("HumanoidRootPart")
-		if not humanoid or humanoid.Health <= 0 or not hrp then
-			return
-		end
-		if seat.Occupant and seat.Occupant.Parent ~= character then
-			return -- место занято другим игроком
-		end
-		character:PivotTo(seat.CFrame * CFrame.new(0, 3, 0))
-		humanoid.Sit = true
-		seat:Sit(humanoid)
 	end)
+
+	if seat.Occupant and seat.Occupant.Parent ~= character then
+		return -- место занято другим игроком
+	end
+	character:PivotTo(seat.CFrame * CFrame.new(0, 3, 0))
+	humanoid.Sit = true
+	seat:Sit(humanoid)
 end
 
 function TaxiDepot.Start()
@@ -279,8 +277,6 @@ function TaxiDepot.Start()
 	depotModel = Instance.new("Model")
 	depotModel.Name = "TaxiDepot"
 	depotModel.Parent = workspace
-
-	hiredRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Hired")
 
 	buildBuilding()
 	buildParking()

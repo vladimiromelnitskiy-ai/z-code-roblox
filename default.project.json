@@ -8,6 +8,83 @@
 				"StreamingEnabled": true,
 				"StreamingMinRadius": 256,
 				"StreamingTargetRadius": 640
+			},
+			"SpawnArea": {
+				"$className": "Model",
+				"$properties": {
+					"ModelStreamingMode": "Persistent"
+				},
+				"SpawnLocation": {
+					"$className": "SpawnLocation",
+					"$properties": {
+						"Size": [
+							12,
+							1,
+							12
+						],
+						"Position": [
+							20,
+							1,
+							-318
+						],
+						"Anchored": true,
+						"Neutral": true,
+						"Duration": 0,
+						"Color": [
+							0.62,
+							0.61,
+							0.58
+						],
+						"Material": "Concrete"
+					}
+				},
+				"SafetyPad": {
+					"$className": "Part",
+					"$properties": {
+						"Size": [
+							700,
+							4,
+							400
+						],
+						"Position": [
+							0,
+							-2.3,
+							-150
+						],
+						"Anchored": true,
+						"CanQuery": false,
+						"Color": [
+							0.35,
+							0.35,
+							0.36
+						],
+						"Material": "Concrete",
+						"TopSurface": "Smooth",
+						"BottomSurface": "Smooth"
+					},
+					"Hint": {
+						"$className": "SurfaceGui",
+						"$properties": {
+							"Face": "Top",
+							"SizingMode": "PixelsPerStud",
+							"PixelsPerStud": 20
+						},
+						"Label": {
+							"$className": "TextLabel",
+							"$properties": {
+								"BackgroundTransparency": 1,
+								"Text": "ГОРОД ПОЯВИТСЯ В ИГРЕ - НАЖМИ PLAY (зелёная стрелка) или F5",
+								"TextScaled": true,
+								"TextColor3": [
+									1,
+									1,
+									1
+								],
+								"Font": "GothamBold"
+							}
+						}
+					}
+				}
 			}
 		},
 		"ReplicatedStorage": {

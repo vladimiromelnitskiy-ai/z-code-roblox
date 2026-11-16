@@ -1185,18 +1185,6 @@ end
 
 -- === СПАВН ===
 
-local function buildSpawn()
-	local spawnLoc = Instance.new("SpawnLocation")
-	spawnLoc.Size = Vector3.new(12, 1, 12)
-	spawnLoc.CFrame = CFrame.new(Config.City.Spawn)
-	spawnLoc.Anchored = true
-	spawnLoc.Neutral = true
-	spawnLoc.Duration = 0
-	spawnLoc.Color = COLORS.Concrete
-	spawnLoc.Material = Enum.Material.Concrete
-	spawnLoc.Parent = cityModel
-end
-
 -- === ОСВЕЩЕНИЕ ===
 
 local function setupLighting()
@@ -1309,7 +1297,6 @@ function City.Build()
 	buildStreetSigns()
 	buildTrafficLights()
 	buildParkedCars()
-	buildSpawn()
 	setupLighting()
 
 	startCityAnimations()
