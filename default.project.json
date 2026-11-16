@@ -2,6 +2,14 @@
 	"name": "z-code-roblox",
 	"tree": {
 		"$className": "DataModel",
+		"Workspace": {
+			"$className": "Workspace",
+			"$properties": {
+				"StreamingEnabled": true,
+				"StreamingMinRadius": 256,
+				"StreamingTargetRadius": 640
+			}
+		},
 		"ReplicatedStorage": {
 			"$className": "ReplicatedStorage",
 			"Shared": {

@@ -626,19 +626,28 @@ function NPC.Start()
 		})
 	end
 
+	-- 20 Гц вместо каждого кадра: втрое меньше нагрузки на сервер и репликацию
+	local UPDATE_RATE = 1 / 20
+	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc < UPDATE_RATE then
+			return
+		end
+		local step = acc
+		acc = 0
 		for _, w in walkers do
-			updateWalker(w, dt)
+			updateWalker(w, step)
 		end
 		for _, pair in dogWalkers do
-			local pos, yaw, moving = updateWalker(pair.walker, dt)
-			updateDog(pair.dog, pos, yaw, moving, dt)
+			local pos, yaw, moving = updateWalker(pair.walker, step)
+			updateDog(pair.dog, pos, yaw, moving, step)
 		end
 		for _, s in standers do
-			updateStander(s, dt)
+			updateStander(s, step)
 		end
 		for _, b in buses do
-			updateBus(b, dt)
+			updateBus(b, step)
 		end
 	end)
 end

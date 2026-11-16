@@ -94,6 +94,7 @@ local LEAF_COLORS = {
 local function part(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
+	p.CanTouch = false
 	p.Size = size
 	p.CFrame = cf
 	p.Color = color
@@ -209,7 +210,7 @@ end
 
 -- Пунктир осевой линии
 local function dashLine(x: number, z0: number, z1: number)
-	local step, dashLen = 12, 4
+	local step, dashLen = 18, 4
 	local n = math.floor(math.abs(z1 - z0) / step)
 	local dir = (z1 > z0) and 1 or -1
 	for i = 0, n do
@@ -353,9 +354,9 @@ local function buildCrosswalks()
 
 	for _, vx in C.VerticalRoadsX do
 		for _, hz in C.HorizontalRoadsZ do
-			for _, dx in { -8, -4, 0, 4, 8 } do
+			for _, dx in { -6, 0, 6 } do
 				local p = part(
-					Vector3.new(1.4, 0.06, 8),
+					Vector3.new(2.2, 0.06, 8),
 					CFrame.new(vx + dx, 0.28, hz - 20),
 					COLORS.Line,
 					Enum.Material.SmoothPlastic
@@ -409,7 +410,7 @@ local function detailedOffice(x: number, z: number, w: number, d: number, h: num
 	local floors = math.max(1, math.floor((h - 5) / 7))
 	for i = 1, floors do
 		local y = 8.5 + (i - 1) * 7
-		windowBand(CFrame.new(x, y, z - d / 2 - 0.15), w, 3)
+		windowBand(CFrame.new(x, y, z - d / 2 - 0.15), w, 2)
 		windowBand(CFrame.new(x, y, z + d / 2 + 0.15) * CFrame.Angles(0, math.rad(180), 0), w, 0)
 		windowBand(CFrame.new(x - w / 2 - 0.15, y, z) * CFrame.Angles(0, math.rad(90), 0), d, 0)
 		windowBand(CFrame.new(x + w / 2 + 0.15, y, z) * CFrame.Angles(0, math.rad(-90), 0), d, 0)
@@ -844,17 +845,9 @@ local function tree(x: number, z: number)
 	pole(x, h / 2, z, h, 1.4, COLORS.Trunk, Enum.Material.Wood)
 	ball(x, h + 1.4, z, rng:NextNumber(7, 9), LEAF_COLORS[rng:NextInteger(1, #LEAF_COLORS)], Enum.Material.Grass)
 	ball(
-		x + 1.8,
-		h - 0.4,
-		z + 1.2,
-		rng:NextNumber(4.5, 6),
-		LEAF_COLORS[rng:NextInteger(1, #LEAF_COLORS)],
-		Enum.Material.Grass
-	)
-	ball(
-		x - 1.6,
-		h - 0.2,
-		z - 1.4,
+		x + 1.6,
+		h - 0.3,
+		z + 1.1,
 		rng:NextNumber(4.5, 6),
 		LEAF_COLORS[rng:NextInteger(1, #LEAF_COLORS)],
 		Enum.Material.Grass
@@ -1005,7 +998,7 @@ local function buildSouthBank()
 	end
 
 	-- Перила набережной
-	for x = -340, 332, 16 do
+	for x = -340, 332, 24 do
 		if math.abs(x - cx) > 26 then
 			pole(x, 1.3, 256, 2, 0.35, COLORS.Pole, Enum.Material.Metal)
 		end

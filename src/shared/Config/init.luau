@@ -122,8 +122,8 @@ Config.NPC = {
 		{ Vector3.new(-15, 0, 20), Vector3.new(-15, 0, 175) },
 	},
 
-	PerLoop = 3,
-	PerPingPong = 3,
+	PerLoop = 2,
+	PerPingPong = 2,
 
 	-- Сидящие на лавках (поза сидя; yaw — куда смотрит сидящий)
 	Sitters = {
