@@ -1,26 +1,31 @@
--- Круглая карта у ног: игрок в центре, вперёд экрана — вперёд персонажа.
--- Дороги из Config.City, метка заказа из атрибута JobBlip.
+-- Карта севером вверх. Не смотрит на камеру и не крутится вместе с героем.
+-- Улицы ставятся один раз по координатам асфальта, каждый кадр сдвигается только рамка.
+-- Стрелка в центре показывает, куда смотрит персонаж.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Chrome = require(script.Parent:WaitForChild("Chrome"))
 
 local Minimap = {}
 
-local SCALE = 0.42
+-- 95 пикселей радиуса / 220 стадов: на круге два квартала, улица читается полосой.
+local SCALE = 95 / 220
+local RIM = 82
+local ROAD_COLOR = Color3.fromRGB(186, 182, 172)
 
 function Minimap.start()
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
-	local city = Config.City
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Minimap"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
-	gui.DisplayOrder = 12
+	gui.DisplayOrder = 20
 	gui.Parent = playerGui
+	Chrome.bindMinimap(gui)
 
 	local clip = Instance.new("Frame")
 	clip.Name = "Clip"
@@ -41,57 +46,99 @@ function Minimap.start()
 	local map = Instance.new("Frame")
 	map.Name = "Map"
 	map.Size = UDim2.fromScale(1, 1)
-	map.BackgroundTransparency = 1
 	map.AnchorPoint = Vector2.new(0.5, 0.5)
 	map.Position = UDim2.fromScale(0.5, 0.5)
+	map.BackgroundTransparency = 1
 	map.Parent = clip
 
-	local function road(size: UDim2)
+	local function hideOldRadar()
+		local hud = playerGui:FindFirstChild("GTA6HUD")
+		if not hud then
+			return
+		end
+		for _, child in hud:GetChildren() do
+			if child:IsA("GuiObject")
+				and child.AnchorPoint == Vector2.new(0, 1)
+				and child.Size.X.Offset == 200
+				and child.Size.Y.Offset == 200
+			then
+				child.Visible = false
+			end
+		end
+	end
+	hideOldRadar()
+	playerGui.ChildAdded:Connect(function(child)
+		if child.Name == "GTA6HUD" then
+			task.defer(hideOldRadar)
+		end
+	end)
+
+	local roadsReady = false
+	local function countLiveRoads(): number
+		local found = 0
+		for _, inst in workspace:GetDescendants() do
+			if inst:IsA("BasePart") and (inst.Name == "RoadX" or inst.Name == "RoadZ") then
+				found += 1
+			end
+		end
+		return found
+	end
+
+	local function paintRoad(x: number, z: number, width: number, depth: number)
 		local bar = Instance.new("Frame")
-		bar.Size = size
+		bar.Name = "Road"
 		bar.AnchorPoint = Vector2.new(0.5, 0.5)
-		bar.BackgroundColor3 = Color3.fromRGB(168, 164, 156)
+		bar.Size = UDim2.fromOffset(math.max(4, width * SCALE), math.max(4, depth * SCALE))
+		bar.Position = UDim2.new(0.5, x * SCALE, 0.5, z * SCALE)
+		bar.BackgroundColor3 = ROAD_COLOR
 		bar.BorderSizePixel = 0
+		bar.ZIndex = 1
 		bar.Parent = map
-		return bar
 	end
 
-	local half = city.MapSize / 2
-	local verticals: { Frame } = {}
-	for _, x in city.VerticalRoadsX do
-		table.insert(verticals, road(UDim2.fromOffset(5, half * 2 * SCALE)))
-		verticals[#verticals]:SetAttribute("WorldX", x)
-	end
-	local horizontals: { Frame } = {}
-	for _, z in city.HorizontalRoadsZ do
-		table.insert(horizontals, road(UDim2.fromOffset(half * 2 * SCALE, 5)))
-		horizontals[#horizontals]:SetAttribute("WorldZ", z)
+	-- Запасная сетка Vice Beach, если асфальт ещё не приехал с сервера.
+	local function paintFallback()
+		local coords = { -360, -240, -120, 0, 120, 240, 360 }
+		for _, z in coords do
+			paintRoad(0, z, 720, 30)
+		end
+		for _, x in coords do
+			paintRoad(x, 0, 30, 720)
+		end
 	end
 
-	local river = Instance.new("Frame")
-	river.Size = UDim2.fromOffset(half * 2 * SCALE, (city.River.Far - city.River.Near) * SCALE)
-	river.AnchorPoint = Vector2.new(0.5, 0.5)
-	river.BackgroundColor3 = Color3.fromRGB(70, 110, 140)
-	river.BorderSizePixel = 0
-	river.Parent = map
+	local function paintLiveRoads()
+		local found = 0
+		for _, inst in workspace:GetDescendants() do
+			if inst:IsA("BasePart") and (inst.Name == "RoadX" or inst.Name == "RoadZ") then
+				paintRoad(inst.Position.X, inst.Position.Z, inst.Size.X, inst.Size.Z)
+				found += 1
+			end
+		end
+		return found
+	end
 
-	local function blip(color: Color3, px: number): Frame
+	type Blip = { frame: Frame, x: number, z: number }
+	local blips: { Blip } = {}
+
+	local function blip(color: Color3, px: number, x: number, z: number): Blip
 		local dot = Instance.new("Frame")
 		dot.Size = UDim2.fromOffset(px, px)
 		dot.AnchorPoint = Vector2.new(0.5, 0.5)
 		dot.BackgroundColor3 = color
 		dot.BorderSizePixel = 0
-		dot.Visible = false
-		dot.Parent = map
+		dot.ZIndex = 4
+		dot.Parent = clip
 		local c = Instance.new("UICorner")
 		c.CornerRadius = UDim.new(1, 0)
 		c.Parent = dot
-		return dot
+		local item = { frame = dot, x = x, z = z }
+		table.insert(blips, item)
+		return item
 	end
 
-	local depot = blip(Color3.fromRGB(255, 196, 40), 18)
-	depot.Visible = true
-	depot.ZIndex = 4
+	local depot = blip(Color3.fromRGB(255, 196, 40), 18, Config.Depot.BuildingCenter.X, Config.Depot.BuildingCenter.Z)
+	depot.frame.ZIndex = 5
 	local depotMark = Instance.new("TextLabel")
 	depotMark.Size = UDim2.fromScale(1, 1)
 	depotMark.BackgroundTransparency = 1
@@ -99,28 +146,15 @@ function Minimap.start()
 	depotMark.TextColor3 = Color3.fromRGB(20, 20, 22)
 	depotMark.TextScaled = true
 	depotMark.Font = Enum.Font.GothamBlack
-	depotMark.ZIndex = 5
-	depotMark.Parent = depot
+	depotMark.ZIndex = 6
+	depotMark.Parent = depot.frame
 
-	local questDots: { Frame } = {}
 	for _, route in Config.Job.Routes do
-		local dot = blip(Color3.fromRGB(80, 210, 255), 11)
-		dot.Visible = true
-		dot.ZIndex = 3
-		dot:SetAttribute("WorldX", route.Pickup.X)
-		dot:SetAttribute("WorldZ", route.Pickup.Z)
-		table.insert(questDots, dot)
+		blip(Color3.fromRGB(80, 210, 255), 11, route.Pickup.X, route.Pickup.Z)
 	end
-	local job = blip(Color3.fromRGB(255, 90, 70), 14)
-	job.ZIndex = 6
 
-	local sideDots: { Frame } = {}
 	for _, side in Config.SideJobs do
-		local dot = blip(Color3.fromRGB(120, 220, 140), 12)
-		dot.Visible = true
-		dot.ZIndex = 3
-		dot:SetAttribute("WorldX", side.Giver.X)
-		dot:SetAttribute("WorldZ", side.Giver.Z)
+		local dot = blip(Color3.fromRGB(120, 220, 140), 12, side.Giver.X, side.Giver.Z)
 		local mark = Instance.new("TextLabel")
 		mark.Size = UDim2.fromScale(1, 1)
 		mark.BackgroundTransparency = 1
@@ -128,13 +162,18 @@ function Minimap.start()
 		mark.TextColor3 = Color3.fromRGB(16, 28, 18)
 		mark.TextScaled = true
 		mark.Font = Enum.Font.GothamBlack
-		mark.Parent = dot
-		table.insert(sideDots, dot)
+		mark.Parent = dot.frame
 	end
-	local sideTarget = blip(Color3.fromRGB(255, 255, 255), 10)
-	sideTarget.ZIndex = 6
+
+	local job = blip(Color3.fromRGB(255, 90, 70), 14, 0, 0)
+	job.frame.Visible = false
+	job.frame.ZIndex = 7
+	local sideTarget = blip(Color3.fromRGB(255, 255, 255), 10, 0, 0)
+	sideTarget.frame.Visible = false
+	sideTarget.frame.ZIndex = 7
 
 	local arrow = Instance.new("TextLabel")
+	arrow.Name = "Arrow"
 	arrow.Size = UDim2.fromOffset(24, 24)
 	arrow.AnchorPoint = Vector2.new(0.5, 0.5)
 	arrow.Position = UDim2.fromScale(0.5, 0.5)
@@ -143,75 +182,79 @@ function Minimap.start()
 	arrow.TextColor3 = Color3.new(1, 1, 1)
 	arrow.TextSize = 18
 	arrow.Font = Enum.Font.GothamBlack
-	arrow.ZIndex = 3
+	arrow.ZIndex = 8
 	arrow.Parent = clip
 
-	local function place(frame: Frame, x: number, z: number, px: number, pz: number, clampToRim: boolean?)
-		local dx = (x - px) * SCALE
-		local dz = (z - pz) * SCALE
-		if clampToRim then
-			local limit = 78
-			local mag = math.sqrt(dx * dx + dz * dz)
-			if mag > limit then
-				dx = dx / mag * limit
-				dz = dz / mag * limit
-			end
+	local north = Instance.new("TextLabel")
+	north.Name = "North"
+	north.Size = UDim2.fromOffset(18, 16)
+	north.AnchorPoint = Vector2.new(0.5, 0)
+	north.Position = UDim2.new(0.5, 0, 0, 6)
+	north.BackgroundTransparency = 1
+	north.Text = "N"
+	north.TextColor3 = Color3.fromRGB(232, 196, 120)
+	north.TextSize = 14
+	north.Font = Enum.Font.GothamBlack
+	north.ZIndex = 9
+	north.Parent = clip
+
+	local function readTarget(name: string, item: Blip)
+		local target = player:GetAttribute(name)
+		local show = typeof(target) == "Vector3"
+		item.frame.Visible = show
+		if show and typeof(target) == "Vector3" then
+			item.x = target.X
+			item.z = target.Z
 		end
-		frame.Position = UDim2.new(0.5, dx, 0.5, dz)
 	end
 
-	RunService.RenderStepped:Connect(function()
+	local waited = 0
+	local sinceScan = 0
+	RunService.Heartbeat:Connect(function(dt)
+		hideOldRadar()
+		if not roadsReady then
+			waited += dt
+			sinceScan += dt
+			if sinceScan > 0.5 then
+				sinceScan = 0
+				local found = countLiveRoads()
+				if found >= 40 or (waited > 8 and found >= 7) then
+					paintLiveRoads()
+					roadsReady = true
+					print("MINIMAP north-up roads=" .. found)
+				elseif waited > 8 then
+					paintFallback()
+					roadsReady = true
+					print("MINIMAP north-up fallback")
+				end
+			end
+		end
+
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if not root or not root:IsA("BasePart") then
 			return
 		end
+		readTarget("JobBlip", job)
+		readTarget("SideBlip", sideTarget)
+
 		local px, pz = root.Position.X, root.Position.Z
+		map.Position = UDim2.new(0.5, -px * SCALE, 0.5, -pz * SCALE)
+
 		local look = root.CFrame.LookVector
-		local yaw = math.atan2(-look.X, -look.Z)
-		map.Rotation = -math.deg(yaw)
-		for _, bar in verticals do
-			local x = bar:GetAttribute("WorldX")
-			if typeof(x) == "number" then
-				place(bar, x, 0, px, pz)
+		arrow.Rotation = math.deg(math.atan2(look.X, -look.Z))
+
+		for _, item in blips do
+			if item.frame.Visible then
+				local dx = (item.x - px) * SCALE
+				local dz = (item.z - pz) * SCALE
+				local mag = math.sqrt(dx * dx + dz * dz)
+				if mag > RIM then
+					dx = dx / mag * RIM
+					dz = dz / mag * RIM
+				end
+				item.frame.Position = UDim2.new(0.5, dx, 0.5, dz)
 			end
-		end
-		for _, bar in horizontals do
-			local z = bar:GetAttribute("WorldZ")
-			if typeof(z) == "number" then
-				place(bar, 0, z, px, pz)
-			end
-		end
-		place(river, 0, (city.River.Near + city.River.Far) / 2, px, pz, false)
-		local depotPos = Config.Depot.BuildingCenter
-		place(depot, depotPos.X, depotPos.Z, px, pz, true)
-		for _, dot in questDots do
-			local qx = dot:GetAttribute("WorldX")
-			local qz = dot:GetAttribute("WorldZ")
-			if typeof(qx) == "number" and typeof(qz) == "number" then
-				place(dot, qx, qz, px, pz, true)
-			end
-		end
-		for _, dot in sideDots do
-			local sx = dot:GetAttribute("WorldX")
-			local sz = dot:GetAttribute("WorldZ")
-			if typeof(sx) == "number" and typeof(sz) == "number" then
-				place(dot, sx, sz, px, pz, true)
-			end
-		end
-		local side = player:GetAttribute("SideBlip")
-		if typeof(side) == "Vector3" then
-			sideTarget.Visible = true
-			place(sideTarget, side.X, side.Z, px, pz, true)
-		else
-			sideTarget.Visible = false
-		end
-		local target = player:GetAttribute("JobBlip")
-		if typeof(target) == "Vector3" then
-			job.Visible = true
-			place(job, target.X, target.Z, px, pz, true)
-		else
-			job.Visible = false
 		end
 	end)
 end
