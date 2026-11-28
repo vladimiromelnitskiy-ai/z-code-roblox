@@ -167,14 +167,14 @@ local function buildBuilding()
 	end
 	local lightbox = box(cx, openingH + 1.15, wallZ + 3.7, 10, 1.6, 0.28, Color3.fromRGB(24, 24, 26))
 	entranceSignPart = lightbox
-	surfaceText(lightbox, "ТАКСОПАРК", Enum.NormalId.Front, Color3.fromRGB(250, 200, 60))
-	surfaceText(lightbox, "ТАКСОПАРК", Enum.NormalId.Back, Color3.fromRGB(250, 200, 60))
+	surfaceText(lightbox, "Таксопарк", Enum.NormalId.Front, Color3.fromRGB(250, 200, 60))
+	surfaceText(lightbox, "Таксопарк", Enum.NormalId.Back, Color3.fromRGB(250, 200, 60))
 
 	pole(cx - 4.5, h + 1.5, cz, 2.2, 0.35, PANEL_DARK, Enum.Material.Metal)
 	pole(cx + 4.5, h + 1.5, cz, 2.2, 0.35, PANEL_DARK, Enum.Material.Metal)
 	local roofSign = box(cx, h + 2.5, cz, 12, 2.2, 0.45, Color3.fromRGB(250, 200, 40))
-	surfaceText(roofSign, "ТАКСОПАРК", Enum.NormalId.Front, Color3.fromRGB(20, 20, 22))
-	surfaceText(roofSign, "ТАКСОПАРК", Enum.NormalId.Back, Color3.fromRGB(20, 20, 22))
+	surfaceText(roofSign, "Таксопарк", Enum.NormalId.Front, Color3.fromRGB(20, 20, 22))
+	surfaceText(roofSign, "Таксопарк", Enum.NormalId.Back, Color3.fromRGB(20, 20, 22))
 
 	local lamp = box(cx, h - 0.55, cz, 1.4, 0.25, 1.4, Color3.fromRGB(255, 244, 220), Enum.Material.Neon)
 	lamp.Name = "LobbyLamp"
@@ -200,7 +200,7 @@ local function buildBuilding()
 	surfaceText(deskSign, "РЕГИСТРАЦИЯ", Enum.NormalId.Back, Color3.fromRGB(250, 200, 60))
 
 	for _, sx in { -1, 1 } do
-		local bx = cx + sx * 13
+		local bx = cx + sx * 8
 		local bz = cz + 1
 		box(bx, 0.85, bz, 5.2, 0.45, 2, Color3.fromRGB(58, 78, 112), Enum.Material.Fabric)
 		box(bx, 1.7, bz + 0.85, 5.2, 1.3, 0.35, Color3.fromRGB(58, 78, 112), Enum.Material.Fabric)
@@ -225,6 +225,7 @@ local function buildBuilding()
 		Color3.fromRGB(45, 45, 55)
 	)
 	clerk.Name = "Clerk"
+	clerk.Parent = depotModel
 	NPC.playIdle(clerkHumanoid)
 	for _, limb in clerk:GetDescendants() do
 		if limb:IsA("BasePart") then
@@ -253,7 +254,7 @@ local function buildParking()
 
 	-- Разметка мест
 	for _, spotX in P.SpotX do
-		for _, lineOffset in { -7.5, 7.5 } do
+		for _, lineOffset in { -6, 6 } do
 			local line = box(
 				spotX + lineOffset,
 				0.32,
@@ -268,20 +269,21 @@ local function buildParking()
 		end
 	end
 
-	-- Арка у северного края стоянки, не на новом холле
-	local gateZ = P.Center.Z - P.Size.Y / 2 - 4
-	for _, gx in { P.Center.X - 26, P.Center.X + 26 } do
+	-- Арка по южному краю стоянки, только над кэбами, не через холл.
+	local gateZ = P.Center.Z + P.Size.Y / 2 + 3
+	local halfGate = P.Size.X / 2 - 2
+	for _, gx in { P.Center.X - halfGate, P.Center.X + halfGate } do
 		part(Vector3.new(2.4, 9, 2.4), CFrame.new(gx, 4.9, gateZ), Color3.fromRGB(150, 78, 58), Enum.Material.Brick)
 		ball(gx, 9.8, gateZ, 2, Color3.fromRGB(196, 40, 40), Enum.Material.SmoothPlastic)
 	end
 	local beam = part(
-		Vector3.new(56, 2.2, 2),
+		Vector3.new(halfGate * 2, 2.2, 2),
 		CFrame.new(P.Center.X, 10.4, gateZ),
 		Color3.fromRGB(24, 24, 26),
 		Enum.Material.SmoothPlastic
 	)
-	surfaceText(beam, "ТАКСОПАРК", Enum.NormalId.Front, Color3.fromRGB(250, 200, 40))
-	surfaceText(beam, "ТАКСОПАРК", Enum.NormalId.Back, Color3.fromRGB(250, 200, 40))
+	surfaceText(beam, "Таксопарк", Enum.NormalId.Front, Color3.fromRGB(250, 200, 40))
+	surfaceText(beam, "Таксопарк", Enum.NormalId.Back, Color3.fromRGB(250, 200, 40))
 
 	-- Зона выдачи автомобилей у первого места
 	local issuePlate = part(
@@ -300,6 +302,7 @@ local function buildParking()
 	for i, spotX in P.SpotX do
 		local variant = Config.Cab.Variants[i] or Config.Cab.Variants[1]
 		local cab = Cab.build(CFrame.new(spotX, 0.32, P.SpotZ) * CFrame.Angles(0, math.pi, 0), variant)
+		cab.Parent = depotModel
 		cab:SetAttribute("Variant", variant.Id)
 		table.insert(parkedCabs, cab)
 	end
@@ -359,6 +362,7 @@ local function allocateCab(variant: { Id: string, Name: string, Desc: string, Co
 		CFrame.new(parking.SpotX[1], 0.32, parking.SpotZ + 18 + extras * 20) * CFrame.Angles(0, math.pi, 0),
 		variant
 	)
+	cab.Parent = depotModel
 	cab:SetAttribute("Variant", variant.Id)
 	cab:SetAttribute("SpawnedForHire", true)
 	table.insert(parkedCabs, cab)
@@ -451,15 +455,58 @@ local function hireIntoVariant(player: Player, variantId: string)
 	end
 end
 
+local function isCharacterPart(inst: Instance): boolean
+	local model = inst:FindFirstAncestorOfClass("Model")
+	while model do
+		if Players:GetPlayerFromCharacter(model) then
+			return true
+		end
+		local parent = model.Parent
+		if not parent then
+			return false
+		end
+		model = parent:FindFirstAncestorOfClass("Model")
+	end
+	return false
+end
+
+-- Квартал под таксопарк. Чужие стены этого прямоугольника убираются,
+-- земля и дороги шире 140 стадов остаются.
+local function clearLot()
+	local D = Config.Depot
+	local P = D.Parking
+	local minX = math.min(D.BuildingCenter.X - D.BuildingSize.X / 2, P.Center.X - P.Size.X / 2) - 3
+	local maxX = math.max(D.BuildingCenter.X + D.BuildingSize.X / 2, P.Center.X + P.Size.X / 2) + 3
+	local minZ = math.min(D.BuildingCenter.Z - D.BuildingSize.Z / 2, P.Center.Z - P.Size.Y / 2) - 3
+	local maxZ = D.BuildingCenter.Z + D.BuildingSize.Z / 2 + 22
+	local doomed: { Instance } = {}
+	for _, inst in workspace:GetDescendants() do
+		local own = depotModel ~= nil and inst:IsDescendantOf(depotModel)
+		if inst:IsA("BasePart") and not own and inst.Name ~= "RoadX" and inst.Name ~= "RoadZ" and not isCharacterPart(inst) then
+			if inst.Size.X <= 140 and inst.Size.Z <= 140 then
+				local pos = inst.Position
+				local half = inst.Size * 0.5
+				local hits = pos.X + half.X > minX
+					and pos.X - half.X < maxX
+					and pos.Z + half.Z > minZ
+					and pos.Z - half.Z < maxZ
+					and pos.Y > -2
+				if hits then
+					table.insert(doomed, inst)
+				end
+			end
+		end
+	end
+	for _, inst in doomed do
+		inst:Destroy()
+	end
+	return #doomed
+end
+
 function TaxiDepot.Start()
 	if depotModel then
 		return
 	end
-
-	-- Здание, стоянка и выброс на площадку выключены: карта снова на этапе
-	-- генерации. Следующий дом ставится только после картинки, которая
-	-- совпадает с тем, что соберёт этот код.
-	return
 
 	TaxiJob.SetReturnHandler(returnCab)
 
@@ -468,12 +515,31 @@ function TaxiDepot.Start()
 		releaseCab(player)
 	end)
 
+	local cleared = clearLot()
+
 	depotModel = Instance.new("Model")
 	depotModel.Name = "TaxiDepot"
 	depotModel.Parent = workspace
 
+	local apron = Config.City.Spawn
+	local spawnLoc = Instance.new("SpawnLocation")
+	spawnLoc.Name = "DepotSpawn"
+	spawnLoc.Size = Vector3.new(6, 0.4, 6)
+	spawnLoc.CFrame = CFrame.new(apron.X, 0.3, apron.Z)
+	spawnLoc.Anchored = true
+	spawnLoc.Neutral = true
+	spawnLoc.Duration = 0
+	spawnLoc.Transparency = 1
+	spawnLoc.CanCollide = false
+	spawnLoc.Color = Color3.fromRGB(180, 180, 176)
+	spawnLoc.Material = Enum.Material.Concrete
+	spawnLoc.Parent = depotModel
+
 	buildBuilding()
 	buildParking()
+	print(string.format("DEPOT ready cleared=%d door=8x%d", cleared, Config.Depot.DoorGap))
+	task.delay(4, clearLot)
+	task.delay(8, clearLot)
 
 	local remotesFolder = ReplicatedStorage:WaitForChild("Remotes")
 	local signStart = remotesFolder:WaitForChild("SignStart")
@@ -526,19 +592,36 @@ function TaxiDepot.Start()
 			and math.abs(pos.X - cx) < halfW
 			and math.abs(pos.X - cx) > D.DoorGap / 2 - 0.2
 		if oldSpawn or inWest or inEast or inNorth or inSouth then
-			character:PivotTo(CFrame.lookAt(Vector3.new(44, 4, -290), Vector3.new(44, 4, -330)))
+			local stand = Vector3.new(apron.X, 4, apron.Z)
+			local door = Vector3.new(D.BuildingCenter.X, 4, D.BuildingCenter.Z)
+			character:PivotTo(CFrame.lookAt(stand, door))
 		end
 	end
+	local function standAtDoor(player: Player)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not root or not root:IsA("BasePart") or not humanoid or humanoid.SeatPart then
+			return
+		end
+		local stand = Vector3.new(apron.X, 4, apron.Z)
+		local door = Vector3.new(Config.Depot.BuildingCenter.X, 4, Config.Depot.BuildingCenter.Z)
+		character:PivotTo(CFrame.lookAt(stand, door))
+	end
+
 	for _, player in Players:GetPlayers() do
 		pullToApron(player)
+		task.delay(2, function()
+			standAtDoor(player)
+		end)
 	end
 	Players.PlayerAdded:Connect(function(player)
 		player.CharacterAdded:Connect(function()
 			task.defer(function()
 				pullToApron(player)
 			end)
-			task.delay(1.5, function()
-				pullToApron(player)
+			task.delay(2, function()
+				standAtDoor(player)
 			end)
 		end)
 	end)

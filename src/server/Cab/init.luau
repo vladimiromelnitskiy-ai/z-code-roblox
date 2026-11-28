@@ -218,8 +218,8 @@ function Cab.build(
 	linVel.Attachment0 = attachment
 	linVel.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
 	linVel.RelativeTo = Enum.ActuatorRelativeTo.World
-	linVel.PrimaryTangentAxis = Enum.NormalId.X
-	linVel.SecondaryTangentAxis = Enum.NormalId.Z
+	linVel.PrimaryTangentAxis = Vector3.xAxis
+	linVel.SecondaryTangentAxis = Vector3.zAxis
 	linVel.MaxForce = 60000
 	linVel.PlaneVelocity = Vector2.zero
 	linVel.Enabled = false
