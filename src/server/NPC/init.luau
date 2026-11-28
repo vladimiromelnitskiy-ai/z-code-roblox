@@ -2,6 +2,7 @@
 -- с цветами кожи/одежды, улыбка, разброс роста, анимации бега/простоя,
 -- ходьба через Humanoid:MoveTo. Собаки с поводком и автобусы — скриптовые.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,23 +25,29 @@ local SKIN = {
 	Color3.fromRGB(90, 62, 48),
 }
 local SHIRT = {
-	Color3.fromRGB(200, 60, 60),
-	Color3.fromRGB(60, 110, 200),
-	Color3.fromRGB(80, 160, 90),
-	Color3.fromRGB(230, 180, 60),
-	Color3.fromRGB(150, 90, 180),
-	Color3.fromRGB(70, 70, 80),
-	Color3.fromRGB(220, 130, 60),
-	Color3.fromRGB(90, 160, 170),
-	Color3.fromRGB(180, 200, 220),
-	Color3.fromRGB(240, 240, 235),
+	Color3.fromRGB(24, 24, 28),
+	Color3.fromRGB(236, 232, 224),
+	Color3.fromRGB(88, 102, 72),
+	Color3.fromRGB(196, 168, 132),
+	Color3.fromRGB(36, 52, 92),
+	Color3.fromRGB(150, 62, 48),
+	Color3.fromRGB(70, 78, 88),
+	Color3.fromRGB(214, 206, 190),
+	Color3.fromRGB(92, 48, 64),
+	Color3.fromRGB(48, 48, 52),
 }
 local PANTS = {
-	Color3.fromRGB(50, 55, 70),
-	Color3.fromRGB(70, 60, 55),
-	Color3.fromRGB(40, 45, 40),
-	Color3.fromRGB(90, 80, 75),
-	Color3.fromRGB(35, 50, 90),
+	Color3.fromRGB(28, 28, 32),
+	Color3.fromRGB(42, 52, 78),
+	Color3.fromRGB(70, 74, 58),
+	Color3.fromRGB(92, 90, 86),
+	Color3.fromRGB(168, 148, 120),
+}
+local SNEAKERS = {
+	Color3.fromRGB(236, 236, 232),
+	Color3.fromRGB(24, 24, 26),
+	Color3.fromRGB(120, 122, 128),
+	Color3.fromRGB(176, 48, 42),
 }
 local HAIR = {
 	Color3.fromRGB(45, 35, 30),
@@ -58,9 +65,10 @@ local DOG_COLORS = {
 	Color3.fromRGB(100, 80, 60),
 }
 
--- Анимации из стандартного набора Roblox
-local ANIM_RUN = "rbxassetid://180426354"
-local ANIM_IDLE = "rbxassetid://180435571"
+-- Анимации своего типа рига. Чужой клип ломает ноги.
+local ANIM_R6_IDLE = "rbxassetid://180435571"
+local ANIM_R15_WALK = "rbxassetid://507777826"
+local ANIM_R15_IDLE = "rbxassetid://507766388"
 
 -- === СОЗДАНИЕ ПЕРСОНАЖА ===
 
@@ -109,14 +117,16 @@ local function buildR6(skin: Color3, shirt: Color3, pants: Color3): Model
 	ll.CFrame = torso.CFrame * CFrame.new(-0.5, -2, 0)
 	rl.CFrame = torso.CFrame * CFrame.new(0.5, -2, 0)
 
-	-- Классическая матрица RootJoint R6 (как у настоящих персонажей)
+	-- Классические суставы R6: без поворота бёдер ноги торчат в стороны
 	local rootJointCF = CFrame.new(0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0)
+	local hipL = CFrame.Angles(0, math.rad(-90), 0)
+	local hipR = CFrame.Angles(0, math.rad(90), 0)
 	motor("RootJoint", hrp, torso, rootJointCF, rootJointCF)
-	motor("Neck", torso, head, CFrame.new(0, 1, 0), CFrame.new(0, -0.5, 0))
-	motor("Left Shoulder", torso, la, CFrame.new(-1, 0.5, 0), CFrame.new(0.5, 0.5, 0))
-	motor("Right Shoulder", torso, ra, CFrame.new(1, 0.5, 0), CFrame.new(-0.5, 0.5, 0))
-	motor("Left Hip", torso, ll, CFrame.new(-1, -1, 0), CFrame.new(-0.5, 1, 0))
-	motor("Right Hip", torso, rl, CFrame.new(1, -1, 0), CFrame.new(0.5, 1, 0))
+	motor("Neck", torso, head, CFrame.new(0, 1, 0) * rootJointCF, CFrame.new(0, -0.5, 0) * rootJointCF)
+	motor("Left Shoulder", torso, la, CFrame.new(-1, 0.5, 0) * hipL, CFrame.new(0.5, 0.5, 0) * hipL)
+	motor("Right Shoulder", torso, ra, CFrame.new(1, 0.5, 0) * hipR, CFrame.new(-0.5, 0.5, 0) * hipR)
+	motor("Left Hip", torso, ll, CFrame.new(-1, -1, 0) * hipL, CFrame.new(-0.5, 1, 0) * hipL)
+	motor("Right Hip", torso, rl, CFrame.new(1, -1, 0) * hipR, CFrame.new(0.5, 1, 0) * hipR)
 
 	local face = Instance.new("Decal")
 	face.Texture = "rbxasset://textures/face.png"
@@ -184,10 +194,10 @@ function NPC.makeHuman(
 		RightHand = skin,
 		LeftUpperLeg = pants,
 		LeftLowerLeg = pants,
-		LeftFoot = Color3.fromRGB(40, 40, 44),
+		LeftFoot = SNEAKERS[rng:NextInteger(1, #SNEAKERS)],
 		RightUpperLeg = pants,
 		RightLowerLeg = pants,
-		RightFoot = Color3.fromRGB(40, 40, 44),
+		RightFoot = SNEAKERS[rng:NextInteger(1, #SNEAKERS)],
 	}
 	for _, part in rig:GetDescendants() do
 		if part:IsA("BasePart") and partColors[part.Name] then
@@ -234,7 +244,7 @@ function NPC.makeHuman(
 			-- кепка
 			local cap = Instance.new("Part")
 			cap.Size = Vector3.new(1.4, 0.4, 1.4)
-			cap.Color = Color3.fromRGB(40, 60, 110)
+			cap.Color = SHIRT[rng:NextInteger(1, #SHIRT)]
 			cap.Material = Enum.Material.Fabric
 			cap.CanCollide = false
 			cap.CanQuery = false
@@ -259,18 +269,20 @@ function NPC.makeHuman(
 
 	local humanoid = rig:FindFirstChildOfClass("Humanoid")
 	humanoid.WalkSpeed = walkSpeed or rng:NextNumber(Config.NPC.WalkSpeed[1], Config.NPC.WalkSpeed[2])
-	if not isR6 and humanoid.HipHeight < 1 then
-		humanoid.HipHeight = 2.9 -- известная болячка серверных R15: без этого ноги в земле
+	if rig:FindFirstChild("UpperTorso") then
+		if humanoid.HipHeight < 1.5 then
+			humanoid.HipHeight = 2
+		end
+	else
+		humanoid.HipHeight = 0
+		humanoid.AutomaticScalingEnabled = false
 	end
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.BreakJointsOnDeath = false
 	humanoid.MaxHealth = 100
-
-	-- Небольшой разброс роста
-	pcall(function()
-		humanoid:ScaleTo(rng:NextNumber(0.95, 1.05))
-	end)
 
 	rig:PivotTo(CFrame.new(pos.X, pos.Y + 3, pos.Z) * CFrame.Angles(0, yaw, 0))
 	rig.Parent = npcFolder
@@ -318,9 +330,41 @@ local function loadTrack(humanoid: Humanoid, id: string): AnimationTrack?
 end
 
 -- Стоячая поза с лёгким дыханием (иначе риг замирает как манекен)
+function NPC.bindChat(rig: Model)
+	local host = rig:FindFirstChild("HumanoidRootPart") or rig:FindFirstChild("Head")
+	if not host or not host:IsA("BasePart") then
+		return
+	end
+	if host:FindFirstChild("ChatPrompt") then
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "ChatPrompt"
+	prompt.ActionText = "Поговорить"
+	prompt.ObjectText = "Прохожий"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = host
+	prompt.Triggered:Connect(function(player)
+		local lines = Config.NPC.Chat
+		local pick = lines[rng:NextInteger(1, #lines)]
+		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+		local talk = remotes and remotes:FindFirstChild("Talk")
+		if talk and talk:IsA("RemoteEvent") then
+			talk:FireClient(player, pick.Line, pick.Replies[1], pick.Replies[2])
+		end
+	end)
+end
+
 function NPC.playIdle(humanoid: Humanoid)
-	local track = loadTrack(humanoid, ANIM_IDLE)
+	local rig = humanoid.Parent
+	local id = if rig and rig:FindFirstChild("UpperTorso") then ANIM_R15_IDLE else ANIM_R6_IDLE
+	local track = loadTrack(humanoid, id)
 	if track then
+		track.Priority = Enum.AnimationPriority.Idle
+		track.Looped = true
 		track:Play(0.3)
 	end
 end
@@ -393,26 +437,33 @@ end
 
 -- === ХОДЬБА (MoveTo по маршруту с анимацией бега) ===
 
-local walkerRoots: { { model: Model, humanoid: Humanoid } } = {}
+local walkerRoots: { { model: Model, humanoid: Humanoid, speed: number, yielding: boolean } } = {}
 
 local function startWalker(rig: Model, humanoid: Humanoid, points: { Vector3 }, pingPong: boolean)
-	local runTrack = loadTrack(humanoid, ANIM_RUN)
-	local idleTrack = loadTrack(humanoid, ANIM_IDLE)
+	local r15 = rig:FindFirstChild("UpperTorso") ~= nil
+	local moveTrack = if r15 then loadTrack(humanoid, ANIM_R15_WALK) else nil
+	local idleTrack = if r15 then loadTrack(humanoid, ANIM_R15_IDLE) else nil
+	if moveTrack then
+		moveTrack.Priority = Enum.AnimationPriority.Movement
+		moveTrack.Looped = true
+	end
+	if idleTrack then
+		idleTrack.Priority = Enum.AnimationPriority.Idle
+		idleTrack.Looped = true
+	end
 	local seg, forward = 1, true
-	table.insert(walkerRoots, { model = rig, humanoid = humanoid })
+	table.insert(walkerRoots, { model = rig, humanoid = humanoid, speed = humanoid.WalkSpeed, yielding = false })
 
 	task.spawn(function()
 		while rig.Parent do
 			local target = points[seg]
-			local root = rig:FindFirstChild("HumanoidRootPart")
-			local dist = root and root:IsA("BasePart") and (root.Position - target).Magnitude or 50
-			humanoid:MoveTo(target, math.max(4, math.ceil(dist / math.max(humanoid.WalkSpeed, 4)) + 4))
-			if runTrack then
-				runTrack:Play(0.2)
+			humanoid:MoveTo(target)
+			if moveTrack then
+				moveTrack:Play(0.2)
 			end
 			humanoid.MoveToFinished:Wait()
-			if runTrack then
-				runTrack:Stop(0.2)
+			if moveTrack then
+				moveTrack:Stop(0.2)
 			end
 
 			-- пауза осмотреться: живая idle-поза, а не замирание
@@ -592,9 +643,39 @@ local function makeBus(): Model
 	return model
 end
 
+local function redAhead(origin: Vector3, flatLook: Vector3): boolean
+	for _, signal in CollectionService:GetTagged("TrafficSignal") do
+		if signal:IsA("BasePart") and signal:GetAttribute("Signal") == "Red" then
+			local rel = Vector3.new(signal.Position.X - origin.X, 0, signal.Position.Z - origin.Z)
+			local dist = rel.Magnitude
+			if dist < 22 and dist > 6 and rel.Unit:Dot(flatLook) > 0.65 then
+				local face = signal.CFrame.LookVector
+				local faceFlat = Vector3.new(face.X, 0, face.Z)
+				if faceFlat.Magnitude > 0.1 and faceFlat.Unit:Dot(-flatLook) > 0.5 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
 local function updateBus(bus: Bus, dt: number)
 	local total = math.abs(bus.to - bus.from)
-	bus.t = (bus.t + bus.speed * dt) % (total * 2)
+	local sample = bus.t % (total * 2)
+	local alongNow
+	if sample <= total then
+		alongNow = bus.from + (bus.to - bus.from) * (sample / total)
+	else
+		alongNow = bus.to - (bus.to - bus.from) * ((sample - total) / total)
+	end
+	local travel = (bus.to > bus.from) and 1 or -1
+	local forward = if sample <= total then travel else -travel
+	local origin = if bus.axis == "Z" then Vector3.new(bus.offset, 4.2, alongNow) else Vector3.new(alongNow, 4.2, bus.offset)
+	local look = if bus.axis == "Z" then Vector3.new(0, 0, forward) else Vector3.new(forward, 0, 0)
+	if not redAhead(origin, look) then
+		bus.t = (bus.t + bus.speed * dt) % (total * 2)
+	end
 	local along
 	if bus.t <= total then
 		along = bus.from + (bus.to - bus.from) * (bus.t / total)
@@ -646,6 +727,7 @@ function NPC.Start()
 			if prop then
 				attachProp(rig, prop)
 			end
+			NPC.bindChat(rig)
 			startWalker(rig, humanoid, loop, false)
 		end
 	end
@@ -656,6 +738,7 @@ function NPC.Start()
 			if prop then
 				attachProp(rig, prop)
 			end
+			NPC.bindChat(rig)
 			startWalker(rig, humanoid, line, true)
 		end
 	end
@@ -664,6 +747,7 @@ function NPC.Start()
 	for _, line in Config.NPC.DogWalkers do
 		local rig, humanoid = NPC.makeHuman(line[1], 0, rng:NextNumber(4.5, 5.5))
 		attachProp(rig, "bag")
+		NPC.bindChat(rig)
 		startWalker(rig, humanoid, line, true)
 		table.insert(dogs, makeDog(rig))
 	end
@@ -681,6 +765,7 @@ function NPC.Start()
 	for _, s in Config.NPC.Sitters do
 		local pos, yawDeg = s[1], s[2]
 		local rig, humanoid = NPC.makeHuman(pos, math.rad(yawDeg))
+		NPC.bindChat(rig)
 		playIdle(humanoid)
 		task.delay(0.8, function()
 			if rig.Parent then
@@ -700,6 +785,8 @@ function NPC.Start()
 		local yawA = math.atan2(-dir.X, -dir.Z)
 		local rigA, humA = NPC.makeHuman(pa, yawA)
 		local rigB, humB = NPC.makeHuman(pb, yawA + math.pi)
+		NPC.bindChat(rigA)
+		NPC.bindChat(rigB)
 		playIdle(humA)
 		playIdle(humB)
 		attachProp(rigA, "bag")
@@ -711,6 +798,7 @@ function NPC.Start()
 	for _, q in Config.NPC.BusQueue do
 		local pos, yawDeg = q[1], q[2]
 		local rig, humanoid = NPC.makeHuman(pos, math.rad(yawDeg))
+		NPC.bindChat(rig)
 		playIdle(humanoid)
 		if rng:NextInteger(0, 1) == 0 then
 			attachProp(rig, "briefcase")
@@ -767,6 +855,64 @@ function NPC.Start()
 			local rt = ch and ch:FindFirstChild("HumanoidRootPart")
 			if rt and rt:IsA("BasePart") then
 				table.insert(playerRoots, rt.Position)
+			end
+		end
+		for _, walker in walkerRoots do
+			local root = walker.model:FindFirstChild("HumanoidRootPart")
+			local humanoid = walker.humanoid
+			if not root or not root:IsA("BasePart") or not humanoid.Parent then
+				continue
+			end
+			local yieldNow = false
+			for _, cab in CollectionService:GetTagged("BlackCab") do
+				if cab:IsA("Model") then
+					local chassis = cab.PrimaryPart
+					if chassis and chassis:IsA("BasePart") then
+						local velocity = chassis.AssemblyLinearVelocity
+						local flatVel = Vector3.new(velocity.X, 0, velocity.Z)
+						if flatVel.Magnitude > 8 then
+							local rel = Vector3.new(root.Position.X - chassis.Position.X, 0, root.Position.Z - chassis.Position.Z)
+							if rel.Magnitude < 16 and rel.Unit:Dot(flatVel.Unit) > 0.25 then
+								yieldNow = true
+								break
+							end
+						end
+					end
+				end
+			end
+			if not yieldNow then
+				local move = humanoid.MoveDirection
+				local flatMove = Vector3.new(move.X, 0, move.Z)
+				if flatMove.Magnitude < 0.15 then
+					local look = root.CFrame.LookVector
+					flatMove = Vector3.new(look.X, 0, look.Z)
+				end
+				if flatMove.Magnitude > 0.1 then
+					local moveUnit = flatMove.Unit
+					for _, signal in CollectionService:GetTagged("TrafficSignal") do
+						if signal:IsA("BasePart") then
+							local state = signal:GetAttribute("Signal")
+							if state == "Red" or state == "Yellow" then
+								local rel = Vector3.new(signal.Position.X - root.Position.X, 0, signal.Position.Z - root.Position.Z)
+								if rel.Magnitude < 14 and rel.Magnitude > 2 and rel.Unit:Dot(moveUnit) > 0.45 then
+									local face = signal.CFrame.LookVector
+									local faceFlat = Vector3.new(face.X, 0, face.Z)
+									if faceFlat.Magnitude > 0.1 and faceFlat.Unit:Dot(-rel.Unit) > 0.5 then
+										yieldNow = true
+										break
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+			if yieldNow and not walker.yielding then
+				walker.yielding = true
+				humanoid.WalkSpeed = 0
+			elseif not yieldNow and walker.yielding then
+				walker.yielding = false
+				humanoid.WalkSpeed = walker.speed
 			end
 		end
 		for _, w in watchers do

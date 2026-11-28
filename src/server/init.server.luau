@@ -3,6 +3,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Shared = require(ReplicatedStorage:WaitForChild("Shared"))
 
 -- Быстрый респавн вместо пяти секунд ожидания
@@ -17,25 +18,34 @@ local hired = Instance.new("RemoteEvent")
 hired.Name = "Hired"
 hired.Parent = remotes
 
-local depotMenu = Instance.new("RemoteEvent")
-depotMenu.Name = "DepotMenu"
-depotMenu.Parent = remotes
+local talk = Instance.new("RemoteEvent")
+talk.Name = "Talk"
+talk.Parent = remotes
 
-local hireChoice = Instance.new("RemoteEvent")
-hireChoice.Name = "HireChoice"
-hireChoice.Parent = remotes
+local signStart = Instance.new("RemoteEvent")
+signStart.Name = "SignStart"
+signStart.Parent = remotes
 
-local cutsceneStart = Instance.new("RemoteEvent")
-cutsceneStart.Name = "CutsceneStart"
-cutsceneStart.Parent = remotes
+local signDone = Instance.new("RemoteEvent")
+signDone.Name = "SignDone"
+signDone.Parent = remotes
 
-local cutsceneDone = Instance.new("RemoteEvent")
-cutsceneDone.Name = "CutsceneDone"
-cutsceneDone.Parent = remotes
+local endShift = Instance.new("RemoteEvent")
+endShift.Name = "EndShift"
+endShift.Parent = remotes
+
+local punch = Instance.new("RemoteEvent")
+punch.Name = "Punch"
+punch.Parent = remotes
 
 local City = require(script:WaitForChild("City"))
 local NPC = require(script:WaitForChild("NPC"))
 local TaxiDepot = require(script:WaitForChild("TaxiDepot"))
+local TaxiJob = require(script:WaitForChild("TaxiJob"))
+local SideJobs = require(script:WaitForChild("SideJobs"))
+local Combat = require(script:WaitForChild("Combat"))
+local Money = require(script:WaitForChild("Money"))
+local Police = require(script:WaitForChild("Police"))
 
 -- Подсистемы стартуют независимо: сбой одной не должен оставлять пустой мир
 local cityOk, cityErr = pcall(function()
@@ -59,6 +69,43 @@ if not depotOk then
 	warn("[Server] TaxiDepot.Start error: " .. tostring(depotErr))
 end
 
+local jobOk, jobErr = pcall(function()
+	TaxiJob.Start()
+end)
+if not jobOk then
+	warn("[Server] TaxiJob.Start error: " .. tostring(jobErr))
+end
+
+local sideOk, sideErr = pcall(function()
+	SideJobs.Start()
+end)
+if not sideOk then
+	warn("[Server] SideJobs.Start error: " .. tostring(sideErr))
+end
+
+local moneyOk, moneyErr = pcall(function()
+	Money.Start()
+end)
+if not moneyOk then
+	warn("[Server] Money.Start error: " .. tostring(moneyErr))
+end
+
+local policeOk, policeErr = pcall(function()
+	Police.Start()
+end)
+if not policeOk then
+	warn("[Server] Police.Start error: " .. tostring(policeErr))
+end
+
+local combatOk, combatErr = pcall(function()
+	Combat.Start()
+end)
+if not combatOk then
+	warn("[Server] Combat.Start error: " .. tostring(combatErr))
+end
+
+-- Статус сборки — только в Studio, игроку его не показываем.
+if RunService:IsStudio() then
 -- === СТАТУС-ТАБЛО У СПАВНА: видно в игре, что загрузилось ===
 local statusLines: { string } = { "СТАТУС СБОРКИ МИРА" }
 
@@ -102,6 +149,7 @@ else
 end
 
 table.insert(statusLines, "Таксопарк: " .. (depotOk and "OK" or ("ОШИБКА " .. tostring(depotErr))))
+table.insert(statusLines, "Смена: " .. (jobOk and "OK" or ("ОШИБКА " .. tostring(jobErr))))
 table.insert(statusLines, "Найм: меню у стойки депо, выбор машины")
 
 do
@@ -195,6 +243,7 @@ do
 
 	gui.Parent = board
 	board.Parent = workspace
+end
 end
 
 print(
