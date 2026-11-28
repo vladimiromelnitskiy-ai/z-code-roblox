@@ -8,6 +8,17 @@ Config.Game = {
 	Version = "0.3.0",
 }
 
+-- Масштаб к фигурке R15: с волосами около 6 стадов, плечо около 4,5.
+-- Этаж вдвое выше головы. Дверь выше макушки. Новые дома берут числа отсюда.
+Config.Human = {
+	Height = 6,
+	Storey = 12,
+	DoorHeight = 8,
+	DoorWidth = 4.5,
+	LampHeight = 16,
+	BoothHeight = 9,
+}
+
 Config.City = {
 	MapSize = 700, -- карта 700×700 studs, центр в (0, 0)
 	RoadWidth = 24,
