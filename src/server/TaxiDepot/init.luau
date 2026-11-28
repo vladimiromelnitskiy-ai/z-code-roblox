@@ -456,6 +456,11 @@ function TaxiDepot.Start()
 		return
 	end
 
+	-- Здание, стоянка и выброс на площадку выключены: карта снова на этапе
+	-- генерации. Следующий дом ставится только после картинки, которая
+	-- совпадает с тем, что соберёт этот код.
+	return
+
 	TaxiJob.SetReturnHandler(returnCab)
 
 	Players.PlayerRemoving:Connect(function(player)
